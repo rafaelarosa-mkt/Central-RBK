@@ -13,7 +13,7 @@ import PageHeader from '@/components/app/PageHeader.vue'
 import BriefingResumo from '@/components/app/BriefingResumo.vue'
 import VisitasCliente from '@/components/app/VisitasCliente.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
-import { contrato, ctLabel, fmtBR, waNum, type CtStatus } from '@/lib/domain'
+import { conteudosMensais, contrato, ctLabel, fmtBR, waNum, type CtStatus } from '@/lib/domain'
 import { ativos, clientes } from '@/lib/store'
 import { abrir } from '@/lib/ui'
 
@@ -72,7 +72,7 @@ const barra = (st: CtStatus) => (st === 'renovar' ? 'bg-warning' : st === 'encer
           <CardContent>
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
               <dt class="text-muted-foreground">Plano</dt><dd class="break-words">{{ c.plano || '—' }}</dd>
-              <dt class="text-muted-foreground">Por mês</dt><dd>{{ Number(c.videosMes) || 0 }} vídeos · {{ Number(c.postsMes) || 0 }} posts</dd>
+              <dt class="text-muted-foreground">Por mês</dt><dd>{{ conteudosMensais(c) }} conteúdos · posts e vídeos juntos</dd>
               <dt class="text-muted-foreground">Visitas / mês</dt><dd>{{ c.visitasMes == null ? 'Não definido' : c.visitasMes }}</dd>
               <dt class="text-muted-foreground">Dinheiro / mês</dt><dd class="tabular"><ValorPrivado :valor="c.valor" /><template v-if="c.diaPgto"> · dia {{ c.diaPgto }}</template></dd>
               <dt class="text-muted-foreground">Permuta / mês</dt><dd class="tabular"><ValorPrivado :valor="c.valorPermuta" /></dd>

@@ -36,15 +36,14 @@ const linhas = computed(() => ativos.value.map(c => ({
 
 const totais = computed(() => {
   const extras = financeiroExtras(demandasExtras.value, mesAtual.value, hoje)
-  let meta = 0, grav = 0, metaP = 0, postF = 0, aProg = 0, rec = extras.recebido, prev = extras.previsto
+  let meta = 0, usados = 0, falta = 0, excedentes = 0, aProg = 0, rec = extras.recebido, prev = extras.previsto
   for (const { c, p, st } of linhas.value) {
-    meta += Number(c.videosMes) || 0; grav += p.vGrav
-    metaP += Number(c.postsMes) || 0; postF += p.pFeito; aProg += p.aProg
+    meta += p.meta; usados += p.usados; falta += p.restantes; excedentes += p.excedentes; aProg += p.aProg
     const v = valoresPagamento(c, pagamentos.value[`${c.id}_${mesAtual.value}`]).dinheiro
     prev += v
     if (st === 'pago') rec += v
   }
-  return { meta, grav, metaP, postF, aProg, rec, prev, falta: Math.max(0, meta - grav) }
+  return { meta, usados, falta, excedentes, aProg, rec, prev }
 })
 
 const etapas = computed(() => {
@@ -122,14 +121,14 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
         <p class="text-muted-foreground mb-2.5 text-xs font-bold tracking-wider uppercase">Mês de {{ fmtMes(mesAtual) }}</p>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
           <Card class="gap-3">
-            <CardHeader><CardDescription>Vídeos gravados</CardDescription>
-              <CardTitle class="text-3xl font-extrabold tabular"><span class="text-rec">{{ totais.grav }}</span><span class="text-muted-foreground text-lg font-semibold"> / {{ totais.meta }}</span></CardTitle></CardHeader>
-            <CardContent><Progress :model-value="pct(totais.grav, totais.meta)" indicator-class="bg-rec" /></CardContent>
+            <CardHeader><CardDescription>Conteúdos cadastrados / plano</CardDescription>
+              <CardTitle class="text-3xl font-extrabold tabular"><span class="text-rec">{{ totais.usados }}</span><span class="text-muted-foreground text-lg font-semibold"> / {{ totais.meta }}</span></CardTitle></CardHeader>
+            <CardContent><Progress :model-value="pct(totais.usados, totais.meta)" indicator-class="bg-rec" /></CardContent>
           </Card>
           <Card class="gap-3">
-            <CardHeader><CardDescription>Faltam gravar</CardDescription>
+            <CardHeader><CardDescription>Conteúdos disponíveis</CardDescription>
               <CardTitle class="text-3xl font-extrabold tabular">{{ totais.falta }}</CardTitle></CardHeader>
-            <CardContent class="text-muted-foreground text-xs">{{ totais.metaP ? `posts: ${totais.postF} de ${totais.metaP} criados` : 'vídeos para fechar o mês' }}</CardContent>
+            <CardContent class="text-muted-foreground text-xs">Posts e vídeos compartilham a cota.<span v-if="totais.excedentes"> {{ totais.excedentes }} acima dos planos.</span></CardContent>
           </Card>
           <Card class="gap-3">
             <CardHeader><CardDescription>Editados a programar</CardDescription>
@@ -215,17 +214,12 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
             <span class="flex min-w-0 items-center gap-2.5"><ClientDot :cliente="c" />
               <span class="min-w-0"><span class="block truncate font-semibold">{{ c.nome }}</span><span class="text-muted-foreground block truncate text-xs">{{ c.plano || 'Plano não informado' }}</span></span></span>
             <span class="flex flex-col gap-1.5">
-              <span class="text-muted-foreground flex justify-between text-xs"><span>Vídeos gravados</span>
-                <span v-if="Number(c.videosMes)" class="text-foreground font-bold tabular">{{ pad(p.vGrav) }}/{{ pad(Number(c.videosMes)) }}</span><span v-else>fora do plano</span></span>
-              <Progress v-if="Number(c.videosMes)" :model-value="pct(p.vGrav, Number(c.videosMes))" :indicator-class="p.vGrav >= Number(c.videosMes) ? 'bg-success' : ''" />
+              <span class="text-muted-foreground flex justify-between text-xs"><span>Conteúdos do plano</span><span class="text-foreground font-bold tabular">{{ p.usados }}/{{ p.meta }}</span></span>
+              <Progress :model-value="pct(p.usados, p.meta)" :indicator-class="p.usados >= p.meta ? 'bg-success' : ''" />
             </span>
-            <span class="flex flex-col gap-1.5">
-              <span class="text-muted-foreground flex justify-between text-xs"><span>Posts criados</span>
-                <span v-if="Number(c.postsMes)" class="text-foreground font-bold tabular">{{ pad(p.pFeito) }}/{{ pad(Number(c.postsMes)) }}</span><span v-else>fora do plano</span></span>
-              <Progress v-if="Number(c.postsMes)" :model-value="pct(p.pFeito, Number(c.postsMes))" :indicator-class="p.pFeito >= Number(c.postsMes) ? 'bg-success' : ''" />
-            </span>
+            <span class="text-xs text-muted-foreground">{{ p.posts }} posts · {{ p.videos }} vídeos<br>{{ p.pub }} publicados</span>
             <span class="flex flex-wrap items-center gap-1.5">
-              <Badge v-if="Number(c.videosMes) > p.vGrav" variant="muted">faltam {{ Number(c.videosMes) - p.vGrav }}</Badge>
+              <Badge :variant="p.excedentes ? 'danger' : 'muted'">{{ p.excedentes ? p.excedentes + ' acima do plano' : p.restantes + ' disponíveis' }}</Badge>
               <Badge v-if="p.aProg" variant="info">{{ p.aProg }} a programar</Badge>
               <PagBadge :status="st" />
             </span>

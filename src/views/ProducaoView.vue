@@ -75,8 +75,9 @@ async function mover(i: Item, d: number) {
 
       <Card v-if="sel && resumo" class="flex-row flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4">
         <span class="flex items-center gap-2 font-semibold"><ClientDot :cliente="sel" :size="12" />{{ sel.nome }}</span>
-        <span class="text-sm tabular">Vídeos <b>{{ pad(resumo.vGrav) }}/{{ pad(Number(sel.videosMes) || 0) }}</b></span>
-        <span class="text-sm tabular">Posts <b>{{ pad(resumo.pFeito) }}/{{ pad(Number(sel.postsMes) || 0) }}</b></span>
+        <span class="text-sm tabular">Conteúdos do plano <b>{{ resumo.usados }}/{{ resumo.meta }}</b></span>
+        <span class="text-sm text-muted-foreground">{{ resumo.posts }} posts · {{ resumo.videos }} vídeos</span>
+        <Badge :variant="resumo.excedentes ? 'danger' : 'muted'">{{ resumo.excedentes ? resumo.excedentes + ' acima do plano' : resumo.restantes + ' disponíveis' }}</Badge>
         <Badge variant="muted">{{ resumo.rot }} aguardando gravação</Badge>
         <Badge variant="info">{{ resumo.aProg }} a programar</Badge>
       </Card>

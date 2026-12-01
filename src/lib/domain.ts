@@ -15,6 +15,7 @@ export interface Cliente {
   telefone?: string
   instagram?: string
   plano?: string
+  conteudosMes?: number
   videosMes?: number
   postsMes?: number
   visitasMes?: number | null
@@ -189,13 +190,23 @@ export function pagStatus(c: Cliente, m: string, pags: Record<string, Pagamento>
   return 'aberto'
 }
 
+// Legacy quotas represented the same plan in two fields; never add them together.
+export function conteudosMensais(c: Pick<Cliente, 'conteudosMes' | 'videosMes' | 'postsMes'>) {
+  const quantidade = (n: unknown) => Number.isFinite(Number(n)) ? Math.max(0, Math.floor(Number(n))) : 0
+  return c.conteudosMes != null ? quantidade(c.conteudosMes) : Math.max(quantidade(c.videosMes), quantidade(c.postsMes))
+}
+
 export function prog(c: Cliente, m: string, itens: Item[]) {
-  const its = itens.filter(i => i.clientId === c.id && i.mes === m)
+  const its = itens.filter(i => i.clientId === c.id && i.mes === m && i.tipoRegistro !== 'demanda_extra' && i.tipoRegistro !== 'visita')
   const v = its.filter(i => i.tipo !== 'post')
   const p = its.filter(i => i.tipo === 'post')
   const feito = (a: Item[]) => a.filter(i => STATUS.indexOf(i.status || 'roteiro') >= 1).length
   return {
     its, vGrav: feito(v), pFeito: feito(p),
+    meta: conteudosMensais(c), usados: its.length,
+    restantes: Math.max(0, conteudosMensais(c) - its.length),
+    excedentes: Math.max(0, its.length - conteudosMensais(c)),
+    videos: v.length, posts: p.length,
     aProg: its.filter(i => i.status === 'editado').length,
     rot: its.filter(i => (i.status || 'roteiro') === 'roteiro').length,
     pub: its.filter(i => i.status === 'publicado').length,

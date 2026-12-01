@@ -9,8 +9,8 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import Field from './Field.vue'
 import BriefingResumo from './BriefingResumo.vue'
-import { LBL, STATUS, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
-import { arquivos, ativos, clientesPorId, db, mesAtual } from '@/lib/store'
+import { LBL, STATUS, prog, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
+import { arquivos, ativos, clientesPorId, db, itens, mesAtual } from '@/lib/store'
 import { fechar, modal, salvar } from '@/lib/ui'
 
 const aberto = computed(() => modal.atual.tipo === 'item')
@@ -18,6 +18,7 @@ const atual = computed(() => (modal.atual.tipo === 'item' ? modal.atual.item : u
 const novo = computed(() => !atual.value)
 const f = reactive({ clientId: '', tipo: 'video' as Tipo, mes: '', titulo: '', status: 'roteiro' as Status, dataGravacao: '', dataPost: '', roteiro: '', qtd: 1 })
 const clienteBriefing = computed(() => clientesPorId.value[f.clientId])
+const cota = computed(() => clienteBriefing.value ? prog(clienteBriefing.value, f.mes, itens.value) : null)
 const anexos = ref<Anexo[]>([])
 const enviando = ref(false)
 const confirmarExcluir = ref(false)
@@ -100,6 +101,7 @@ const rotuloEtapa = (s: Status) => (LBL.video[s] === LBL.post[s] ? LBL.video[s] 
             </label>
           </div>
         </fieldset>
+        <p v-if="cota" class="rounded-lg bg-secondary p-3 text-sm sm:col-span-2">Plano do mês: <b>{{ cota.usados }}/{{ cota.meta }} conteúdos</b> · {{ cota.restantes }} disponíveis. Posts e vídeos contam juntos desde o cadastro.<span v-if="cota.excedentes" class="text-destructive"> {{ cota.excedentes }} acima do plano.</span></p>
         <Field label="Mês de entrega" for="iMes"><Input id="iMes" v-model="f.mes" type="month" required /></Field>
         <Field label="Título" for="iTit" class="sm:col-span-2"><Input id="iTit" v-model="f.titulo" placeholder="Ex.: Casa no Parque dos Anjos · tour" /></Field>
         <Field v-if="novo" label="Quantidade" for="iQtd" hint="Cria vários de uma vez, numerados."><Input id="iQtd" v-model="f.qtd" type="number" min="1" max="30" /></Field>
