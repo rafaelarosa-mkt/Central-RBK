@@ -18,7 +18,7 @@ import EventoDialog from '@/components/app/EventoDialog.vue'
 import CobrancaDialog from '@/components/app/CobrancaDialog.vue'
 import LoginView from '@/views/LoginView.vue'
 import ConfigView from '@/views/ConfigView.vue'
-import { authPronto, carregado, db, erroDados, mesAtual, session } from '@/lib/store'
+import { authPronto, carregado, gravacoesPendentes, db, erroDados, mesAtual, session } from '@/lib/store'
 import { supabase, configurado } from '@/lib/supabase'
 import { todayStr } from '@/lib/domain'
 
@@ -28,6 +28,9 @@ watchEffect(() => document.documentElement.classList.toggle('dark', dark.value))
 const route = useRoute()
 watch(() => route.fullPath, ocultarValores)
 watch(() => session.value?.user.id, ocultarValores)
+const protegerGravacao = (e: BeforeUnloadEvent) => { if (gravacoesPendentes.size) { e.preventDefault(); e.returnValue = '' } }
+onMounted(() => window.addEventListener('beforeunload', protegerGravacao))
+onUnmounted(() => window.removeEventListener('beforeunload', protegerGravacao))
 const ocultarAoSair = () => { if (document.visibilityState !== 'visible') ocultarValores() }
 onMounted(() => document.addEventListener('visibilitychange', ocultarAoSair))
 onUnmounted(() => document.removeEventListener('visibilitychange', ocultarAoSair))
@@ -129,6 +132,7 @@ const sair = () => supabase?.auth.signOut({ scope: 'local' })
         </div>
       </header>
 
+      <p v-if="gravacoesPendentes.size" role="status" class="fixed bottom-24 right-4 z-[100] rounded-xl border bg-card px-4 py-2 text-sm shadow-lg">Salvando {{ gravacoesPendentes.size }} alteração(ões)… Aguarde a confirmação.</p>
       <main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-7 md:pb-12">
         <div v-if="erroDados" class="bg-warning-soft mb-4 rounded-lg border border-warning/30 px-4 py-3 text-sm">{{ erroDados }}</div>
         <div v-if="!carregado && !erroDados" class="text-muted-foreground py-16 text-center text-sm">Carregando dados…</div>

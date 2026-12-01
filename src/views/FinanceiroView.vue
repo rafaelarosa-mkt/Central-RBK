@@ -17,7 +17,7 @@ import PagBadge from '@/components/app/PagBadge.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
 import { fmtD, fmtMes, pagStatus, todayStr, vencData, valoresPagamento, type Cliente } from '@/lib/domain'
-import { ativos, db, mesAtual, pagamentos, demandasExtras, clientesPorId } from '@/lib/store'
+import { ativos, db, gravacoesPendentes, mesAtual, pagamentos, demandasExtras, clientesPorId } from '@/lib/store'
 import { abrir, salvar } from '@/lib/ui'
 
 import { financeiroExtras, type DemandaExtra } from '@/lib/extras'
@@ -42,8 +42,9 @@ const tot = computed(() => {
 const busca = ref('')
 const filtro = ref('todos')
 const ordem = { atrasado: 0, hoje: 1, aberto: 2, sem: 3, pago: 4, permuta: 5, dispensado: 6 }
+const termoBusca = computed(() => busca.value.trim().toLocaleLowerCase('pt-BR'))
 const filtradas = computed(() => linhas.value
-  .filter(l => l.c.nome.toLocaleLowerCase('pt-BR').includes(busca.value.trim().toLocaleLowerCase('pt-BR')))
+  .filter(l => l.c.nome.toLocaleLowerCase('pt-BR').includes(termoBusca.value))
   .filter(l => filtro.value === 'todos' || (filtro.value === 'pendentes' ? l.st !== 'pago' && l.st !== 'dispensado' && l.val > 0 : l.st === filtro.value))
   .sort((a, b) => ordem[a.st] - ordem[b.st] || (a.c.diaPgto || 32) - (b.c.diaPgto || 32) || a.c.nome.localeCompare(b.c.nome, 'pt-BR')))
 const percentual = computed(() => tot.value.prev > 0 ? Math.min(100, Math.max(0, tot.value.rec / tot.value.prev * 100)) : 0)
@@ -141,7 +142,7 @@ async function salvarMes() {
         </CardHeader>
         <CardContent class="px-0">
           <p v-if="!filtradas.length" class="text-muted-foreground px-5 py-10 text-center text-sm">Nenhum cliente encontrado com esses filtros.</p>
-          <div v-for="{ c, p, st, val, permuta } in filtradas" :key="c.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-5 py-3.5 first:border-t-0">
+          <div v-for="{ c, p, st, val, permuta } in filtradas" :key="c.id" v-memo="[c, p, st, val, permuta, mesAtual, valoresVisiveis, gravacoesPendentes.has('pagamentos/' + c.id + '_' + mesAtual)]" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-5 py-3.5 first:border-t-0">
             <div class="flex min-w-0 flex-[1_1_220px] items-center gap-2.5">
               <ClientDot :cliente="c" />
               <div class="min-w-0">
@@ -151,7 +152,7 @@ async function salvarMes() {
             </div>
             <PagBadge :status="st" />
             <div class="min-w-0 max-w-full text-right tabular"><p class="font-bold"><ValorPrivado :valor="val" /> <span class="text-muted-foreground text-xs font-normal">dinheiro</span></p><p class="text-muted-foreground text-xs"><ValorPrivado :valor="permuta" /> em permuta</p></div>
-            <div class="flex flex-wrap gap-1.5">
+            <fieldset :disabled="gravacoesPendentes.has('pagamentos/' + c.id + '_' + mesAtual)" class="flex flex-wrap gap-1.5">
               <Button variant="ghost" size="sm" @click="editar(c)"><Pencil />Editar mês</Button>
               <Button v-if="st === 'dispensado'" variant="outline" size="sm" @click="reativar(c)"><Undo2 />Reativar cobrança</Button>
               <PagamentoData v-if="st === 'pago'" :titulo="c.nome" rotulo="Editar data" :data-inicial="p?.pagoEm" :salvar-data="registrar(c, mesAtual)" /><Button v-if="st === 'pago'" variant="ghost" size="sm" @click="desfazer(c)"><Undo2 />Desfazer</Button>
@@ -159,13 +160,13 @@ async function salvarMes() {
                 <Button variant="outline" size="sm" @click="abrir({ tipo: 'cobranca', cliente: c, mes: mesAtual })"><MessageCircle />Mensagem</Button>
                 <PagamentoData :titulo="c.nome" :salvar-data="registrar(c, mesAtual)" />
               </template>
-            </div>
+            </fieldset>
           </div>
         </CardContent>
       </Card>
     </template>
     <Dialog :open="!!edicao" @update:open="v => !v && !gravando && (edicao = null)">
-      <DialogContent>
+      <DialogContent v-if="edicao">
         <DialogHeader><DialogTitle>Valores deste mês</DialogTitle><DialogDescription>{{ edicao?.cliente.nome }} · {{ edicao ? fmtMes(edicao.mes) : '' }}. Altera somente este mês; os valores do cadastro e dos outros meses são preservados.</DialogDescription></DialogHeader>
         <form class="grid gap-4" @submit.prevent="salvarMes">
           <Field label="Valor a receber em dinheiro (R$)" for="fDinheiro"><ValorInput id="fDinheiro" v-model="f.valor" type="number" min="0" step="0.01" required :disabled="!!pagoNaEdicao || gravando" /></Field>

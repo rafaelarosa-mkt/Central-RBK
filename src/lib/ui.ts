@@ -21,7 +21,7 @@ export async function salvar(fn: () => Promise<unknown>, msg: string) {
     return true
   } catch (e: any) {
     const t = String(e?.message || '')
-    toast.error(t.includes('row-level security') || e?.code === '42501'
+    toast.error(t.includes('ainda está sendo salvo') ? t : t.includes('row-level security') || e?.code === '42501'
       ? 'Seu e-mail não tem permissão para editar. Confira a lista de e-mails no Supabase.'
       : /timeout|timed out|abort/i.test(t)
         ? 'A conexão demorou e não foi possível confirmar o salvamento. Confira se a alteração apareceu antes de tentar novamente.'

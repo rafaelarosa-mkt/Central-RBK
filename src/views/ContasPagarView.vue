@@ -15,7 +15,7 @@ import Field from '@/components/app/Field.vue'
 import PagBadge from '@/components/app/PagBadge.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import { fmtBR, fmtMes, saldoMensal, statusConta, todayStr, validarConta, vencimentosMensais, gerarContasMensais, type ContaPagar } from '@/lib/domain'
-import { ativos, pagamentos, contasPagar, db, mesAtual, demandasExtras } from '@/lib/store'
+import { ativos, pagamentos, contasPagar, db, gravacoesPendentes, mesAtual, demandasExtras } from '@/lib/store'
 import { financeiroExtras } from '@/lib/extras'
 import { salvar } from '@/lib/ui'
 
@@ -142,7 +142,7 @@ async function alterar(c: ContaPagar, dados: Record<string, unknown>, mensagem: 
           </div>
           <span v-if="c.excluida" class="text-muted-foreground text-sm">Excluída</span><PagBadge v-else :status="statusConta(c)" />
           <span class="min-w-0 max-w-full text-right font-bold tabular"><ValorPrivado :valor="c.valor" /></span>
-          <div class="flex flex-wrap gap-1.5">
+          <fieldset :disabled="gravacoesPendentes.has('pagamentos/' + c.id)" class="flex flex-wrap gap-1.5">
             <Button v-if="c.excluida" variant="outline" size="sm" :disabled="ocupado" @click="alterar(c, { excluida: false }, 'Conta restaurada')"><Undo2 />Restaurar</Button>
             <template v-else>
               <Button variant="ghost" size="sm" :disabled="ocupado" @click="editar(c)"><Pencil />Editar</Button>
@@ -150,12 +150,12 @@ async function alterar(c: ContaPagar, dados: Record<string, unknown>, mensagem: 
               <PagamentoData v-else :titulo="c.descricao" :salvar-data="data => salvar(() => db.atualizar('pagamentos', c.id, { pago: true, pagoEm: data }), 'Pagamento registrado')" />
               <Button variant="ghost" size="icon-sm" :aria-label="`Excluir ${c.descricao}`" :disabled="ocupado" @click="excluir = c"><Trash2 /></Button>
             </template>
-          </div>
+          </fieldset>
         </div>
       </CardContent>
     </Card>
     <Dialog :open="aberto" @update:open="v => !ocupado && (aberto = v)">
-      <DialogContent>
+      <DialogContent v-if="aberto">
         <DialogHeader><DialogTitle>{{ atual ? 'Editar conta' : 'Nova conta a pagar' }}</DialogTitle><DialogDescription>Cadastre uma despesa e acompanhe seu pagamento.</DialogDescription></DialogHeader>
         <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="enviar">
           <Field label="Descrição" for="cpDescricao" class="sm:col-span-2"><Input id="cpDescricao" v-model="f.descricao" required maxlength="200" placeholder="Ex.: edição de vídeos, aluguel, assinatura" :disabled="ocupado" /></Field>
@@ -178,7 +178,7 @@ async function alterar(c: ContaPagar, dados: Record<string, unknown>, mensagem: 
       </DialogContent>
     </Dialog>
     <Dialog :open="!!excluir" @update:open="v => !v && !ocupado && (excluir = null)">
-      <DialogContent><DialogHeader><DialogTitle>Excluir conta?</DialogTitle><DialogDescription>{{ excluir?.descricao }} · <ValorPrivado :valor="excluir?.valor" />. A conta sai dos totais e pode ser restaurada no filtro Excluídas.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" :disabled="ocupado" @click="excluir = null">Cancelar</Button><Button :disabled="ocupado" @click="excluir && alterar(excluir, { excluida: true }, 'Conta excluída; você pode restaurá-la')">Excluir conta</Button></DialogFooter></DialogContent>
+      <DialogContent v-if="excluir"><DialogHeader><DialogTitle>Excluir conta?</DialogTitle><DialogDescription>{{ excluir?.descricao }} · <ValorPrivado :valor="excluir?.valor" />. A conta sai dos totais e pode ser restaurada no filtro Excluídas.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" :disabled="ocupado" @click="excluir = null">Cancelar</Button><Button :disabled="ocupado" @click="excluir && alterar(excluir, { excluida: true }, 'Conta excluída; você pode restaurá-la')">Excluir conta</Button></DialogFooter></DialogContent>
     </Dialog>
   </div>
 </template>

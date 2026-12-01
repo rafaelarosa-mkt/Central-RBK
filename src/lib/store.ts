@@ -5,6 +5,7 @@ import { supabase, configurado } from './supabase'
 import type { Cliente, ContaPagar, Evento, Item, Pagamento } from './domain'
 import { ymNow } from './domain'
 import { aplicarRegistro, criarListaEstavel, criarFiltroEstavel } from './sincronizacao'
+import { criarGravador } from './gravacoes'
 import type { DemandaExtra } from './extras'
 import type { Visita } from './visitas'
 
@@ -39,25 +40,49 @@ export const visitas = computed(() => filtrarVisitas(registrosProducao.value) as
 export const agenda = lista<Evento>('agenda')
 // Payables share the existing financial collection with an explicit discriminator.
 // Keep them out of client receipts while retaining backup, RLS and realtime support.
-export const pagamentos = computed(() => Object.fromEntries(Object.entries(cache.pagamentos)
-  .filter(([, d]) => d.tipoRegistro !== 'conta_pagar')) as unknown as Record<string, Pagamento>)
-export const contasPagar = computed(() => Object.entries(cache.pagamentos)
-  .filter(([, d]) => d.tipoRegistro === 'conta_pagar')
-  .map(([id, d]) => ({ ...d, id }) as unknown as ContaPagar))
+const registrosFinanceiros = lista<ContaPagar & Pagamento>('pagamentos')
+const filtrarContas = criarFiltroEstavel<ContaPagar & Pagamento>(d => d.tipoRegistro === 'conta_pagar')
+const filtrarRecebimentos = criarFiltroEstavel<ContaPagar & Pagamento>(d => d.tipoRegistro !== 'conta_pagar')
+const recebimentos = computed(() => filtrarRecebimentos(registrosFinanceiros.value))
+export const pagamentos = computed(() => Object.fromEntries(recebimentos.value.map(d => [d.id, d])) as Record<string, Pagamento>)
+export const contasPagar = computed(() => filtrarContas(registrosFinanceiros.value))
 export const ativos = computed(() =>
   clientes.value.filter(c => c.ativo !== false).sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR')))
 export const clientesPorId = computed(() => Object.fromEntries(clientes.value.map(c => [c.id, c])) as Record<string, Cliente>)
 
+let contextoDados = 0
+export const gravacoesPendentes = reactive(new Set<string>())
+const revisoes = new Map<string, number>()
+function aplicarLocal(col: Colecao, id: string, dados: Record<string, unknown> | undefined) {
+  const chave = col + '/' + id
+  revisoes.set(chave, (revisoes.get(chave) || 0) + 1)
+  if (dados === undefined) delete cache[col][id]
+  else aplicarRegistro(cache[col], id, dados)
+}
+const executarGravacao = criarGravador({
+  ler: (col, id) => cache[col as Colecao][id],
+  aplicar: (col, id, dados) => aplicarLocal(col as Colecao, id, dados),
+  contexto: () => contextoDados,
+  pendentes: gravacoesPendentes,
+})
 const novoId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
 async function carregar(col: Colecao) {
   const usuario = session.value?.user.id
+  const contexto = contextoDados
+  const versoes = new Map(revisoes)
+  const pendentes = new Set(gravacoesPendentes)
   const { data, error } = await supabase!.from(TABELA).select('id,dados').eq('colecao', col).limit(20000)
   if (error) throw error
-  if (session.value?.user.id !== usuario) return
+  if (session.value?.user.id !== usuario || contexto !== contextoDados) return
   const m: Record<string, Record<string, unknown>> = {}
   for (const r of data) m[r.id] = r.dados
-  cache[col] = m
+  for (const id of new Set([...Object.keys(cache[col]), ...Object.keys(m)])) {
+    const chave = col + '/' + id
+    if (pendentes.has(chave) || gravacoesPendentes.has(chave) || versoes.get(chave) !== revisoes.get(chave)) continue
+    if (m[id]) aplicarRegistro(cache[col], id, m[id])
+    else delete cache[col][id]
+  }
 }
 
 let ultimaAtualizacao = 0
@@ -99,7 +124,7 @@ function ouvirMudancas() {
       const row = p.new
       const col = row?.colecao as Colecao
       if (!col || !(col in cache)) return
-      aplicarRegistro(cache[col], row.id, row.dados)
+      if (session.value) aplicarLocal(col, row.id, row.dados)
     })
     .subscribe()
   document.addEventListener('visibilitychange', () => {
@@ -107,29 +132,30 @@ function ouvirMudancas() {
   })
 }
 
-async function gravar(col: Colecao, id: string, dados: Record<string, unknown>) {
-  const { error } = await supabase!.from(TABELA).upsert({ colecao: col, id, dados, atualizado: new Date().toISOString() }, { onConflict: 'colecao,id' })
-  if (error) throw error
-  aplicarRegistro(cache[col], id, dados)
-}
-
-export const db = {
-  async salvarLote(col: Colecao, registros: { id: string; dados: Record<string, unknown> }[]) {
-    if (!registros.length) return
-    // One request/transaction: a recurring bill must never be saved only in part.
-    const rows = registros.map(({ id, dados }) => ({ colecao: col, id, dados, atualizado: new Date().toISOString() }))
+async function gravarLote(col: Colecao, registros: { id: string; dados: Record<string, unknown> }[]) {
+  if (!registros.length) return
+  if (!session.value) throw new Error('Sessão encerrada. Entre novamente.')
+  // Snapshot mutable forms before starting the request.
+  const rows = registros.map(({ id, dados }) => ({ colecao: col, id, dados: JSON.parse(JSON.stringify(dados)), atualizado: new Date().toISOString() }))
+  await executarGravacao(rows, async () => {
     const { error } = await supabase!.from(TABELA).upsert(rows, { onConflict: 'colecao,id' })
     if (error) throw error
-    for (const { id, dados } of registros) aplicarRegistro(cache[col], id, dados)
-  },
+  })
+}
+const gravar = (col: Colecao, id: string, dados: Record<string, unknown>) => gravarLote(col, [{ id, dados }])
+
+export const db = {
+  salvarLote: gravarLote,
   criarLote: (col: Colecao, dados: Record<string, unknown>[]) => db.salvarLote(col, dados.map(d => ({ id: novoId(), dados: d }))),
   criar: (col: Colecao, dados: Record<string, unknown>) => gravar(col, novoId(), dados),
   salvar: (col: Colecao, id: string, dados: Record<string, unknown>) => gravar(col, id, dados),
   atualizar: (col: Colecao, id: string, parcial: Record<string, unknown>) => gravar(col, id, { ...(cache[col][id] || {}), ...parcial }),
   async apagar(col: Colecao, id: string) {
+    if (gravacoesPendentes.has(col + '/' + id)) throw new Error('Este registro ainda está sendo salvo. Aguarde a confirmação.')
+    const contexto = contextoDados
     const { error } = await supabase!.from(TABELA).delete().match({ colecao: col, id })
     if (error) throw error
-    delete cache[col][id]
+    if (contexto === contextoDados) aplicarLocal(col, id, undefined)
   },
   exportar: () => JSON.parse(JSON.stringify(cache)),
   async restaurar(dados: Record<string, Record<string, Record<string, unknown>>>) {
@@ -176,6 +202,9 @@ export function iniciarAuth() {
     authPronto.value = true
 
     if (!atual || anterior?.user.id !== atual.user.id) {
+      contextoDados++
+      gravacoesPendentes.clear()
+      revisoes.clear()
       carregado.value = false
       erroDados.value = ''
       COLECOES.forEach(col => (cache[col] = {}))
