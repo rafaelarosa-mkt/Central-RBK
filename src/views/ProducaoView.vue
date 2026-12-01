@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, ChevronRight, FileText, Paperclip, Plus } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
@@ -35,10 +35,16 @@ const sel = computed(() => (fCli.value ? clientesPorId.value[fCli.value] : undef
 const resumo = computed(() => (sel.value ? prog(sel.value, mesAtual.value, itens.value) : null))
 
 const tp = (i: Item) => (i.tipo === 'post' ? 'post' : 'video') as 'post' | 'video'
-function mover(i: Item, d: number) {
+const movendo = reactive(new Set<string>())
+async function mover(i: Item, d: number) {
+  if (movendo.has(i.id)) return
   const ix = Math.max(0, Math.min(4, STATUS.indexOf(i.status || 'roteiro') + d))
   const s = STATUS[ix] as Status
-  salvar(() => db.atualizar('itens', i.id, { status: s, atualizado: Date.now() }), `Movido para ${LBL[tp(i)][s]}`)
+  if (s === (i.status || 'roteiro')) return
+  movendo.add(i.id)
+  try {
+    await salvar(() => db.atualizar('itens', i.id, { status: s, atualizado: Date.now() }), `Movido para ${LBL[tp(i)][s]}`)
+  } finally { movendo.delete(i.id) }
 }
 </script>
 
@@ -82,9 +88,9 @@ function mover(i: Item, d: number) {
               <div><h2 class="text-[15px] font-bold">{{ LBL.video[col.s] }}</h2><p class="text-muted-foreground text-[11.5px]">{{ COLSUB[col.s] }}</p></div>
               <span class="text-muted-foreground text-sm font-semibold tabular">{{ col.itens.length }}</span>
             </header>
-            <article v-for="i in col.itens" :key="i.id" tabindex="0"
+            <article v-for="i in col.itens" :key="i.id" v-memo="[i, clientesPorId[i.clientId], movendo.has(i.id), col.ix]" :aria-busy="movendo.has(i.id)" tabindex="0"
               class="bg-card hover:border-muted-foreground/40 flex cursor-pointer flex-col gap-2 rounded-lg border p-3 shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              @click="abrir({ tipo: 'item', item: i })" @keydown.enter="abrir({ tipo: 'item', item: i })">
+              @click="!movendo.has(i.id) && abrir({ tipo: 'item', item: i })" @keydown.enter.self="!movendo.has(i.id) && abrir({ tipo: 'item', item: i })">
               <div class="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold"><ClientDot :cliente="clientesPorId[i.clientId]" :size="8" /><span class="truncate">{{ clientesPorId[i.clientId]?.nome || 'Cliente removido' }}</span></div>
               <p class="leading-snug font-semibold break-words">{{ i.titulo || 'Sem título' }}</p>
               <div class="flex flex-wrap gap-1">
@@ -94,9 +100,10 @@ function mover(i: Item, d: number) {
                 <Badge v-if="i.dataGravacao && col.ix < 1" variant="outline">grava {{ fmtD(i.dataGravacao) }}</Badge>
                 <Badge v-if="i.dataPost && col.ix >= 2" variant="outline">posta {{ fmtD(i.dataPost) }}</Badge>
               </div>
+              <p v-if="movendo.has(i.id)" class="text-xs text-muted-foreground" role="status">Salvando etapa…</p>
               <div class="mt-0.5 flex flex-wrap gap-1.5" @click.stop>
-                <Button v-if="col.ix > 0" variant="ghost" size="sm" class="grow px-1.5" :aria-label="`Voltar para ${LBL[tp(i)][STATUS[col.ix - 1]]}`" @click="mover(i, -1)"><ChevronLeft />{{ LBL[tp(i)][STATUS[col.ix - 1]] }}</Button>
-                <Button v-if="col.ix < 4" variant="outline" size="sm" class="grow px-1.5" :aria-label="`Avançar para ${LBL[tp(i)][STATUS[col.ix + 1]]}`" @click="mover(i, 1)">{{ LBL[tp(i)][STATUS[col.ix + 1]] }}<ChevronRight /></Button>
+                <Button v-if="col.ix > 0" variant="ghost" size="sm" class="grow px-1.5" :disabled="movendo.has(i.id)" :aria-label="`Voltar para ${LBL[tp(i)][STATUS[col.ix - 1]]}`" @click="mover(i, -1)"><ChevronLeft />{{ LBL[tp(i)][STATUS[col.ix - 1]] }}</Button>
+                <Button v-if="col.ix < 4" variant="outline" size="sm" class="grow px-1.5" :disabled="movendo.has(i.id)" :aria-label="`Avançar para ${LBL[tp(i)][STATUS[col.ix + 1]]}`" @click="mover(i, 1)">{{ LBL[tp(i)][STATUS[col.ix + 1]] }}<ChevronRight /></Button>
               </div>
             </article>
             <p v-if="!col.itens.length" class="text-muted-foreground py-6 text-center text-sm">Vazio</p>

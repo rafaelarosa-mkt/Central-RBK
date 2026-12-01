@@ -23,7 +23,8 @@ const vazio = (): Omit<DemandaExtra, 'id'> => ({ tipoRegistro: 'demanda_extra', 
 const f = reactive(vazio())
 const briefing = reactive(normalizarBriefingDia())
 const nomeCliente = (d: DemandaExtra) => d.atendimento === 'avulso' ? d.clienteAvulso || 'Cliente avulso' : clientesPorId.value[d.clientId]?.nome || 'Cliente removido'
-const lista = computed(() => demandasExtras.value.filter(d => Boolean(d.arquivada) === arquivo.value && (!filtro.value || d.clientId === filtro.value) && `${d.titulo} ${d.descricao} ${nomeCliente(d)}`.toLocaleLowerCase('pt-BR').includes(busca.value.trim().toLocaleLowerCase('pt-BR'))))
+const termoBusca = computed(() => busca.value.trim().toLocaleLowerCase('pt-BR'))
+const lista = computed(() => demandasExtras.value.filter(d => Boolean(d.arquivada) === arquivo.value && (!filtro.value || d.clientId === filtro.value) && (!termoBusca.value || `${d.titulo} ${d.descricao} ${nomeCliente(d)}`.toLocaleLowerCase('pt-BR').includes(termoBusca.value))))
 const atrasada = (d: DemandaExtra) => !!d.prazo && d.prazo < todayStr() && d.etapa !== 'concluido'
 const resumo = computed(() => ({ abertas: lista.value.filter(d => d.etapa !== 'concluido').length, urgentes: lista.value.filter(d => d.prioridade === 'urgente' && d.etapa !== 'concluido').length, atrasadas: lista.value.filter(atrasada).length, concluidas: lista.value.filter(d => d.etapa === 'concluido').length }))
 const prioridade = { urgente: 0, alta: 1, normal: 2 }
@@ -69,7 +70,7 @@ async function arquivar() {
       <section v-for="col in colunas" :key="col.etapa" class="min-w-0 rounded-xl bg-secondary/60 p-3">
         <header class="mb-3 flex items-center justify-between"><h3 class="flex items-center gap-2 text-sm font-bold"><span :class="['size-2 rounded-full', col.etapa === 'concluido' ? 'bg-success' : col.etapa === 'aprovacao' ? 'bg-amber-500' : col.etapa === 'andamento' ? 'bg-primary' : 'bg-muted-foreground']" />{{ col.nome }}</h3><span class="text-xs font-bold text-muted-foreground">{{ col.itens.length }}</span></header>
         <div class="flex flex-col gap-3">
-          <button v-for="d in col.itens" :key="d.id" type="button" class="group flex flex-col gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary" @click="editar(d)">
+          <button v-for="d in col.itens" :key="d.id" v-memo="[d, clientesPorId[d.clientId], valoresVisiveis, atrasada(d)]" type="button" class="group flex flex-col gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary" @click="editar(d)">
             <span class="flex items-center gap-2 text-xs text-muted-foreground"><ClientDot :cliente="clientesPorId[d.clientId]" :size="8" /><span class="min-w-0 flex-1 truncate">{{ nomeCliente(d) }}</span><ArrowUpRight class="size-3.5" /></span>
             <span class="font-semibold leading-snug break-words">{{ d.titulo }}</span>
             <span v-if="Number(d.valorExtra) > 0" class="text-sm font-bold text-primary"><ValorPrivado :valor="d.valorExtra" sem-olho /> · {{ d.pagoExtra ? 'Recebido' : 'A receber' }}</span><span v-if="d.descricao" class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{{ d.descricao }}</span>
@@ -82,7 +83,7 @@ async function arquivar() {
       </section>
     </div>
     <Dialog :open="aberto" @update:open="v => { if (!busy) aberto = v }">
-      <DialogContent class="sm:max-w-2xl"><DialogHeader><DialogTitle>{{ id ? 'Detalhes da demanda extra' : 'Nova demanda extra' }}</DialogTitle><DialogDescription>Um pedido fora do plano, com acompanhamento próprio.</DialogDescription></DialogHeader>
+      <DialogContent v-if="aberto" class="sm:max-w-2xl"><DialogHeader><DialogTitle>{{ id ? 'Detalhes da demanda extra' : 'Nova demanda extra' }}</DialogTitle><DialogDescription>Um pedido fora do plano, com acompanhamento próprio.</DialogDescription></DialogHeader>
         <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="enviar">
           <Field label="Vínculo do atendimento" for="extra-vinculo" class="sm:col-span-2"><NativeSelect id="extra-vinculo" v-model="f.atendimento"><option value="cliente">Cliente cadastrado</option><option value="avulso">Cliente avulso · sem contrato mensal</option></NativeSelect></Field><Field v-if="f.atendimento === 'avulso'" label="Nome do cliente avulso" for="extra-avulso"><Input id="extra-avulso" v-model="f.clienteAvulso" required placeholder="Nome da pessoa ou empresa" /></Field><Field v-else label="Cliente" for="extra-cliente"><NativeSelect id="extra-cliente" v-model="f.clientId" required><option value="">Escolha o cliente</option><option v-if="f.clientId && !clientesPorId[f.clientId]" :value="f.clientId">Cliente removido</option><option v-for="c in clientes" :key="c.id" :value="c.id">{{ c.nome }}</option></NativeSelect></Field>
           <Field label="Tipo de pedido" for="extra-categoria"><NativeSelect id="extra-categoria" v-model="f.categoria"><option v-for="c in ['Arte avulsa', 'Vídeo extra', 'Campanha', 'Cobertura de evento', 'Ajuste / revisão', 'Material impresso', 'Outro']" :key="c">{{ c }}</option></NativeSelect></Field>

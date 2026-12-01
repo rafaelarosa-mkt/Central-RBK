@@ -14,7 +14,7 @@ export function aplicarRegistro(
   id: string,
   dados: Record<string, unknown>,
 ) {
-  if (JSON.stringify(registros[id]) === JSON.stringify(dados)) return
+  if (dadosIguais(registros[id], dados)) return
   registros[id] = dados
 }
 
@@ -29,4 +29,25 @@ export function criarListaEstavel<T>() {
       }
       return item
     })
+}
+
+// JSONB may reorder object keys. Compare values without serializing large briefings.
+export function dadosIguais(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a), kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  return ka.every(k => Object.prototype.hasOwnProperty.call(b, k)
+    && dadosIguais((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
+export function criarFiltroEstavel<T>(aceitar: (item: T) => boolean) {
+  let anterior: T[] = []
+  return (itens: T[]) => {
+    const proxima = itens.filter(aceitar)
+    if (proxima.length === anterior.length && proxima.every((item, i) => item === anterior[i])) return anterior
+    anterior = proxima
+    return proxima
+  }
 }

@@ -35,3 +35,13 @@ test('preserva cancelamento do chamador e respostas bem sucedidas', async () => 
   await assert.rejects(criarFetchComPrazo(fake)('https://example.test', { signal: controller.signal }), { name: 'AbortError' })
   assert.equal(await (await criarFetchComPrazo(fake)('https://example.test')).text(), 'ok')
 })
+
+ test('eco do banco com chaves reordenadas preserva briefing e cartão', () => {
+  const registros = reactive({ a: { titulo: 'Pedido', briefing: { cor: 'azul', roteiro: ['A', 'B'] } } })
+  const montar = criarListaEstavel()
+  const antes = montar(registros)[0]
+  aplicarRegistro(registros, 'a', { briefing: { roteiro: ['A', 'B'], cor: 'azul' }, titulo: 'Pedido' })
+  assert.equal(montar(registros)[0], antes)
+  aplicarRegistro(registros, 'a', { briefing: { roteiro: ['B', 'A'], cor: 'azul' }, titulo: 'Pedido' })
+  assert.notEqual(montar(registros)[0], antes)
+})

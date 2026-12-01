@@ -4,8 +4,8 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase, configurado } from './supabase'
 import type { Cliente, ContaPagar, Evento, Item, Pagamento } from './domain'
 import { ymNow } from './domain'
-import { aplicarRegistro, criarListaEstavel } from './sincronizacao'
-import { separarProducao } from './extras'
+import { aplicarRegistro, criarListaEstavel, criarFiltroEstavel } from './sincronizacao'
+import type { DemandaExtra } from './extras'
 import type { Visita } from './visitas'
 
 const TABELA = 'RBK DADOS'
@@ -30,10 +30,12 @@ const lista = <T>(col: Colecao) => {
 
 export const clientes = lista<Cliente>('clients')
 const registrosProducao = lista<Item>('itens')
-const producaoSeparada = computed(() => separarProducao(registrosProducao.value))
-export const itens = computed(() => producaoSeparada.value.plano)
-export const demandasExtras = computed(() => producaoSeparada.value.extras)
-export const visitas = computed(() => registrosProducao.value.filter(i => i.tipoRegistro === 'visita') as unknown as Visita[])
+const filtrarPlano = criarFiltroEstavel<Item>(i => i.tipoRegistro !== 'demanda_extra' && i.tipoRegistro !== 'visita')
+const filtrarExtras = criarFiltroEstavel<Item>(i => i.tipoRegistro === 'demanda_extra')
+const filtrarVisitas = criarFiltroEstavel<Item>(i => i.tipoRegistro === 'visita')
+export const itens = computed(() => filtrarPlano(registrosProducao.value))
+export const demandasExtras = computed(() => filtrarExtras(registrosProducao.value) as unknown as DemandaExtra[])
+export const visitas = computed(() => filtrarVisitas(registrosProducao.value) as unknown as Visita[])
 export const agenda = lista<Evento>('agenda')
 // Payables share the existing financial collection with an explicit discriminator.
 // Keep them out of client receipts while retaining backup, RLS and realtime support.
