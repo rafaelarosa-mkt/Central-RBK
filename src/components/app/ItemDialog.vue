@@ -9,16 +9,26 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import Field from './Field.vue'
 import BriefingResumo from './BriefingResumo.vue'
-import { LBL, STATUS, prog, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
-import { arquivos, ativos, clientesPorId, db, itens, mesAtual } from '@/lib/store'
+import { LBL, STATUS, prog, todayStr, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
+import { arquivos, ativos, clientesPorId, db, itens, mesAtual, dataProducao } from '@/lib/store'
+import { periodoProducao, pertencePeriodo, rotuloPeriodo, usaCiclo, dataValida } from '@/lib/ciclos'
 import { fechar, modal, salvar } from '@/lib/ui'
 
 const aberto = computed(() => modal.atual.tipo === 'item')
 const atual = computed(() => (modal.atual.tipo === 'item' ? modal.atual.item : undefined))
 const novo = computed(() => !atual.value)
+const referenciaCiclo = ref(todayStr())
 const f = reactive({ clientId: '', tipo: 'video' as Tipo, mes: '', titulo: '', status: 'roteiro' as Status, dataGravacao: '', dataPost: '', roteiro: '', qtd: 1 })
 const clienteBriefing = computed(() => clientesPorId.value[f.clientId])
-const cota = computed(() => clienteBriefing.value ? prog(clienteBriefing.value, f.mes, itens.value) : null)
+const ciclo = computed(() => {
+  const c = clienteBriefing.value
+  if (!usaCiclo(c) || !dataValida(referenciaCiclo.value)) return null
+  const i = atual.value
+  if (i?.clientId === c.id && i.cicloInicio === referenciaCiclo.value && i.cicloFim) return { inicio: i.cicloInicio, fim: i.cicloFim, tipo: 'contrato' as const }
+  return periodoProducao(c, referenciaCiclo.value)
+})
+const cota = computed(() => clienteBriefing.value ? prog(clienteBriefing.value, f.mes, itens.value, i => ciclo.value ? pertencePeriodo(i, clienteBriefing.value, ciclo.value) : i.mes === f.mes) : null)
+watch(() => f.clientId, () => { if (aberto.value && f.clientId !== atual.value?.clientId) referenciaCiclo.value = dataProducao.value })
 const anexos = ref<Anexo[]>([])
 const enviando = ref(false)
 const confirmarExcluir = ref(false)
@@ -26,9 +36,10 @@ const confirmarExcluir = ref(false)
 watch(aberto, a => {
   if (!a) return
   const i = atual.value
+  referenciaCiclo.value = i?.cicloInicio || dataProducao.value
   const preset = modal.atual.tipo === 'item' ? modal.atual.clientId : undefined
   Object.assign(f, {
-    clientId: i?.clientId || preset || '', tipo: i?.tipo === 'post' ? 'post' : 'video', mes: i?.mes || mesAtual.value, titulo: i?.titulo || '',
+    clientId: i?.clientId || preset || '', tipo: i?.tipo === 'post' ? 'post' : 'video', mes: i?.mes || dataProducao.value.slice(0, 7), titulo: i?.titulo || '',
     status: i?.status || 'roteiro', dataGravacao: i?.dataGravacao || '', dataPost: i?.dataPost || '', roteiro: i?.roteiro || '', qtd: 1,
   })
   anexos.value = [...(i?.anexos || [])]
@@ -51,8 +62,9 @@ const gravando = ref(false)
 async function enviar() {
   if (gravando.value) return
   if (!f.clientId || !f.mes) { toast.error('Escolha o cliente e o mês.'); return }
+  if (usaCiclo(clienteBriefing.value) && !ciclo.value) { toast.error('Escolha uma data válida para o ciclo.'); return }
   const { qtd, ...campos } = f
-  const d = { ...campos, anexos: anexos.value, atualizado: Date.now() }
+  const d = { ...campos, ...(ciclo.value ? { cicloInicio: ciclo.value.inicio, cicloFim: ciclo.value.fim, mes: atual.value?.mes || ciclo.value.inicio.slice(0, 7) } : atual.value && atual.value.clientId !== f.clientId ? { cicloInicio: '', cicloFim: '' } : {}), anexos: anexos.value, atualizado: Date.now() }
   gravando.value = true
   try {
   if (novo.value) {
@@ -101,8 +113,9 @@ const rotuloEtapa = (s: Status) => (LBL.video[s] === LBL.post[s] ? LBL.video[s] 
             </label>
           </div>
         </fieldset>
-        <p v-if="cota" class="rounded-lg bg-secondary p-3 text-sm sm:col-span-2">Plano do mês: <b>{{ cota.usados }}/{{ cota.meta }} conteúdos</b> · {{ cota.restantes }} disponíveis. Posts e vídeos contam juntos desde o cadastro.<span v-if="cota.excedentes" class="text-destructive"> {{ cota.excedentes }} acima do plano.</span></p>
-        <Field label="Mês de entrega" for="iMes"><Input id="iMes" v-model="f.mes" type="month" required /></Field>
+        <p v-if="cota" class="rounded-lg bg-secondary p-3 text-sm sm:col-span-2">Conteúdos do período: <b>{{ cota.usados }}/{{ cota.meta }} conteúdos</b> · {{ cota.restantes }} disponíveis. Posts e vídeos contam juntos desde o cadastro.<span v-if="cota.excedentes" class="text-destructive"> {{ cota.excedentes }} acima do plano.</span></p>
+        <Field v-if="usaCiclo(clienteBriefing)" label="Data dentro do ciclo" for="iCiclo" class="sm:col-span-2"><Input id="iCiclo" v-model="referenciaCiclo" type="date" :min="clienteBriefing.inicioContrato" required /><p v-if="ciclo" class="mt-2 text-sm font-semibold">{{ rotuloPeriodo(ciclo) }}</p><p class="text-xs text-muted-foreground">Este conteúdo fica neste ciclo mesmo se a publicação atrasar. Conteúdos antigos só são vinculados ao salvar. Para consultar outro pacote, escolha uma data dele.</p></Field>
+        <Field v-else label="Mês de entrega" for="iMes"><Input id="iMes" v-model="f.mes" type="month" required /></Field>
         <Field label="Título" for="iTit" class="sm:col-span-2"><Input id="iTit" v-model="f.titulo" placeholder="Ex.: Casa no Parque dos Anjos · tour" /></Field>
         <Field v-if="novo" label="Quantidade" for="iQtd" hint="Cria vários de uma vez, numerados."><Input id="iQtd" v-model="f.qtd" type="number" min="1" max="30" /></Field>
         <Field label="Etapa" for="iSt" :class="novo ? '' : 'sm:col-span-2'">

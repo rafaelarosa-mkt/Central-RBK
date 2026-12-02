@@ -51,3 +51,15 @@ Abra http://127.0.0.1:5173. O painel pede o login do Supabase.
 
 Para importar um JSON da Central RBK, entre com a conta autorizada e clique em **Restaurar backup**. O backup importa os registros por ID. Os arquivos anexados ficam no Storage e são armazenados separadamente.
 
+
+## Produção por ciclo do contrato
+
+Em Clientes > Editar, escolha Organização da produção: Mês calendário ou Ciclo do contrato. No segundo caso, preencha Início do contrato. O total de conteúdos vale para cada ciclo e reúne posts e vídeos. Exemplo: início em 15/11 gera o período 15/11 a 14/12. Para dias 29–31, o início é ajustado ao último dia nos meses mais curtos e retorna ao dia original no mês seguinte.
+
+A Produção tem uma data de referência independente do mês financeiro. Use Ciclos atuais para voltar à data de hoje; escolha outra data ou um ciclo do histórico do cliente para consultar o passado. Pendências anteriores ficam em uma aba própria. O painel mostra os períodos atuais.
+
+Nenhum conteúdo existente é redistribuído automaticamente. Ao ativar ciclos, os registros ainda sem vínculo aparecem em Sem ciclo definido. Abra cada conteúdo, escolha uma data dentro do pacote correto e salve. A data de publicação não transfere um conteúdo entre ciclos. Os intervalos já atribuídos permanecem gravados nos conteúdos.
+
+Para voltar ao formato mensal, selecione Mês calendário no cliente. O mês original dos conteúdos antigos é preservado; conteúdos novos criados em ciclos usam o mês de início do ciclo como referência mensal. As datas dos ciclos também são preservadas para eventual reativação.
+
+Financeiro, contas a pagar, valores, permutas, vencimentos e datas de pagamento continuam com as regras anteriores. Visitas e demandas extras mantêm sua organização própria.

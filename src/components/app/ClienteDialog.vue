@@ -6,6 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import Field from './Field.vue'
+import { NativeSelect } from '@/components/ui/native-select'
+import { dataValida } from '@/lib/ciclos'
+import { toast } from 'vue-sonner'
 import { CORES, conteudosMensais, contrato, fmtBR, type Cliente } from '@/lib/domain'
 import { clientes, db } from '@/lib/store'
 import { fechar, modal, salvar } from '@/lib/ui'
@@ -13,14 +16,14 @@ import { fechar, modal, salvar } from '@/lib/ui'
 const aberto = computed(() => modal.atual.tipo === 'cliente')
 const atual = computed(() => (modal.atual.tipo === 'cliente' ? modal.atual.cliente : undefined))
 const f = reactive({
-  nome: '', contato: '', telefone: '', instagram: '', plano: '', conteudosMes: 0, visitasMes: '' as string | number, valor: '' as string | number, valorPermuta: '' as string | number,
+  nome: '', contato: '', telefone: '', instagram: '', plano: '', periodoProducao: 'mensal' as 'mensal' | 'contrato', conteudosMes: 0, visitasMes: '' as string | number, valor: '' as string | number, valorPermuta: '' as string | number,
   diaPgto: '' as string | number, obsPgto: '', obs: '', cor: CORES[0], ativo: true, inicioContrato: '', mesesContrato: '' as string | number,
 })
 watch(aberto, a => {
   if (!a) return
   const c = atual.value
   Object.assign(f, {
-    nome: c?.nome || '', contato: c?.contato || '', telefone: c?.telefone || '', instagram: c?.instagram || '', plano: c?.plano || '',
+    nome: c?.nome || '', contato: c?.contato || '', telefone: c?.telefone || '', instagram: c?.instagram || '', plano: c?.plano || '', periodoProducao: c?.periodoProducao || 'mensal',
     visitasMes: c?.visitasMes ?? '', conteudosMes: conteudosMensais(c || {}), valor: c?.valor ?? '', valorPermuta: c?.valorPermuta ?? '', diaPgto: c?.diaPgto ?? '',
     obsPgto: c?.obsPgto || '', obs: c?.obs || '', cor: c?.cor || CORES[clientes.value.length % 8], ativo: c?.ativo !== false,
     inicioContrato: c?.inicioContrato || '', mesesContrato: c?.mesesContrato ?? '',
@@ -34,6 +37,7 @@ const gravando = ref(false)
 async function enviar() {
   if (gravando.value) return
   if (!f.nome.trim()) return
+  if (f.periodoProducao === 'contrato' && !dataValida(f.inicioContrato)) { toast.error('Informe o início do contrato para usar ciclos.'); return }
   if (!Number.isInteger(Number(f.conteudosMes)) || Number(f.conteudosMes) < 0) return
   if (f.visitasMes !== '' && (!Number.isInteger(Number(f.visitasMes)) || Number(f.visitasMes) < 0)) return
   if (![f.valor, f.valorPermuta].every(v => Number.isFinite(Number(v)) && Number(v) >= 0)) return
@@ -64,8 +68,10 @@ async function enviar() {
         <Field label="Pessoa de contato" for="cContato"><Input id="cContato" v-model="f.contato" /></Field>
         <Field label="WhatsApp" for="cTel"><Input id="cTel" v-model="f.telefone" inputmode="tel" placeholder="(51) 99999-9999" /></Field>
         <Field label="Instagram" for="cInsta"><Input id="cInsta" v-model="f.instagram" placeholder="@perfil" /></Field>
+        <Field label="Organização da produção" for="cPeriodo" class="sm:col-span-2"><NativeSelect id="cPeriodo" v-model="f.periodoProducao"><option value="mensal">Mês calendário</option><option value="contrato">Ciclo do contrato</option></NativeSelect></Field>
+        <p class="text-xs text-muted-foreground sm:col-span-2">O ciclo começa no dia de início do contrato e termina na véspera do próximo ciclo. Você pode voltar ao mês calendário. Cobranças e vencimentos continuam iguais.</p>
         <Field label="Plano" for="cPlano"><Input id="cPlano" v-model="f.plano" placeholder="Ex.: Bronze" /></Field>
-        <Field label="Conteúdos por mês" for="cConteudos" hint="Total do plano: posts e vídeos usam a mesma cota. Ex.: 12 conteúdos no total."><Input id="cConteudos" v-model="f.conteudosMes" type="number" min="0" step="1" required /></Field>
+        <Field :label="f.periodoProducao === 'contrato' ? 'Conteúdos por ciclo' : 'Conteúdos por mês'" for="cConteudos" hint="Total do plano: posts e vídeos usam a mesma cota. Ex.: 12 conteúdos no total."><Input id="cConteudos" v-model="f.conteudosMes" type="number" min="0" step="1" required /></Field>
         <p v-if="atual && atual.conteudosMes == null" class="text-xs text-muted-foreground sm:col-span-2">Cadastro antigo: usamos o maior valor entre posts e vídeos como total, sem somar. Confira a quantidade contratada acima ao salvar.</p>
         <Field label="Visitas previstas por mês" for="cVisitas" hint="Ex.: 1 ou 2 visitas. Deixe vazio se ainda não foi definido."><Input id="cVisitas" v-model="f.visitasMes" type="number" min="0" step="1" placeholder="Ex.: 2" /></Field>
         <Field label="A receber em dinheiro / mês (R$)" for="cVal"><ValorInput id="cVal" v-model="f.valor" type="number" min="0" step="0.01" /></Field>

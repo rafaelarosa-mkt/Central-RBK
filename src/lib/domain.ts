@@ -15,6 +15,7 @@ export interface Cliente {
   telefone?: string
   instagram?: string
   plano?: string
+  periodoProducao?: 'mensal' | 'contrato'
   conteudosMes?: number
   videosMes?: number
   postsMes?: number
@@ -32,6 +33,8 @@ export interface Cliente {
 }
 export interface Anexo { id: string; nome: string }
 export interface Item {
+  cicloInicio?: string
+  cicloFim?: string
   id: string
   clientId: string
   tipo?: Tipo
@@ -196,8 +199,8 @@ export function conteudosMensais(c: Pick<Cliente, 'conteudosMes' | 'videosMes' |
   return c.conteudosMes != null ? quantidade(c.conteudosMes) : Math.max(quantidade(c.videosMes), quantidade(c.postsMes))
 }
 
-export function prog(c: Cliente, m: string, itens: Item[]) {
-  const its = itens.filter(i => i.clientId === c.id && i.mes === m && i.tipoRegistro !== 'demanda_extra' && i.tipoRegistro !== 'visita')
+export function prog(c: Cliente, m: string, itens: Item[], selecionar: (i: Item) => boolean = i => i.mes === m) {
+  const its = itens.filter(i => i.clientId === c.id && selecionar(i) && i.tipoRegistro !== 'demanda_extra' && i.tipoRegistro !== 'visita')
   const v = its.filter(i => i.tipo !== 'post')
   const p = its.filter(i => i.tipo === 'post')
   const feito = (a: Item[]) => a.filter(i => STATUS.indexOf(i.status || 'roteiro') >= 1).length
