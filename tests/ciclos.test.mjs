@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { periodoProducao, pertencePeriodo, pendenteAnterior, semCiclo } from '../src/lib/ciclos.ts'
+import { deslocarPeriodo, periodoProducao, pertencePeriodo, pendenteAnterior, semCiclo } from '../src/lib/ciclos.ts'
 import { prog, saldoMensal, pagStatus, valoresPagamento, vencData } from '../src/lib/domain.ts'
 const c = { id: 'a', nome: 'Cliente', periodoProducao: 'contrato', inicioContrato: '2026-11-15', conteudosMes: 12, valor: 1000, diaPgto: 10 }
 const i = { id: '1', clientId: 'a', mes: '2026-11', tipo: 'post', status: 'roteiro', cicloInicio: '2026-11-15', cicloFim: '2026-12-14' }
@@ -51,4 +51,17 @@ test('financeiro é idêntico com e sem ciclo, inclusive mês e permuta', () => 
     assert.equal(vencData(mensal, mes), vencData(ciclo, mes))
     assert.deepEqual(valoresPagamento(mensal), valoresPagamento(ciclo))
   }
+})
+
+test('setas percorrem ciclos sem perder o dia do contrato e respeitam o primeiro ciclo', () => {
+  const cliente = { ...c, inicioContrato: '2028-01-31' }
+  const janeiro = periodoProducao(cliente, '2028-01-31')
+  const fevereiro = deslocarPeriodo(cliente, janeiro, 1)
+  assert.equal(fevereiro.inicio, '2028-02-29')
+  const marco = deslocarPeriodo(cliente, fevereiro, 1)
+  assert.equal(marco.inicio, '2028-03-31')
+  assert.deepEqual(deslocarPeriodo(cliente, marco, -1), fevereiro)
+  assert.deepEqual(deslocarPeriodo(cliente, janeiro, -1), janeiro)
+  const mensal = { ...c, periodoProducao: 'mensal' }
+  assert.equal(deslocarPeriodo(mensal, periodoProducao(mensal, '2026-12-10'), 1).inicio, '2027-01-01')
 })

@@ -56,7 +56,7 @@ Para importar um JSON da Central RBK, entre com a conta autorizada e clique em *
 
 Em Clientes > Editar, escolha Organização da produção: Mês calendário ou Ciclo do contrato. No segundo caso, preencha Início do contrato. O total de conteúdos vale para cada ciclo e reúne posts e vídeos. Exemplo: início em 15/11 gera o período 15/11 a 14/12. Para dias 29–31, o início é ajustado ao último dia nos meses mais curtos e retorna ao dia original no mês seguinte.
 
-A Produção tem uma data de referência independente do mês financeiro. Use Ciclos atuais para voltar à data de hoje; escolha outra data ou um ciclo do histórico do cliente para consultar o passado. Pendências anteriores ficam em uma aba própria. O painel mostra os períodos atuais.
+Na Produção, use as setas no cartão de cada cliente para voltar ou avançar o período, exibido pelas datas de início e fim. Cada cliente mantém sua própria seleção. Use Voltar aos ciclos atuais para retornar aos períodos de hoje; o histórico também permite consultar ciclos já registrados. A navegação não altera o mês financeiro. Pendências anteriores ficam em uma aba própria. O painel mostra os períodos atuais.
 
 Nenhum conteúdo existente é redistribuído automaticamente. Ao ativar ciclos, os registros ainda sem vínculo aparecem em Sem ciclo definido. Abra cada conteúdo, escolha uma data dentro do pacote correto e salve. A data de publicação não transfere um conteúdo entre ciclos. Os intervalos já atribuídos permanecem gravados nos conteúdos.
 

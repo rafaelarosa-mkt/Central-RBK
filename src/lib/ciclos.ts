@@ -25,3 +25,9 @@ export function pendenteAnterior(i: Item, c: Cliente, p: PeriodoProducao) {
     && (p.tipo === 'contrato' ? (i.cicloFim || '') < p.inicio : i.mes < p.inicio.slice(0, 7))
 }
 export const rotuloPeriodo = (p: PeriodoProducao) => `${p.inicio.split('-').reverse().join('/')} → ${p.fim.split('-').reverse().join('/')}`
+
+/** Navigate from interval boundaries so short months retain the contract anchor. */
+export function deslocarPeriodo(c: Cliente, p: PeriodoProducao, direcao: -1 | 1): PeriodoProducao {
+  const referencia = iso(new Date(Date.parse(direcao === 1 ? p.fim : p.inicio) + direcao * 86400000))
+  return periodoProducao(c, referencia)
+}

@@ -5,15 +5,14 @@ import { ChevronLeft, ChevronRight, FileText, Paperclip, Plus } from 'lucide-vue
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { periodoProducao, pertencePeriodo, rotuloPeriodo, dataValida, semCiclo, pendenteAnterior, usaCiclo } from '@/lib/ciclos'
+import { periodoProducao, pertencePeriodo, rotuloPeriodo, deslocarPeriodo, semCiclo, pendenteAnterior, usaCiclo } from '@/lib/ciclos'
 import { NativeSelect } from '@/components/ui/native-select'
 import ClientDot from '@/components/app/ClientDot.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
 import DemandasExtras from '@/components/app/DemandasExtras.vue'
-import { COLSUB, LBL, STATUS, fmtD, fmtMes, pad, prog, todayStr, type Item, type Status } from '@/lib/domain'
-import { ativos, clientesPorId, db, itens, mesAtual, dataProducao } from '@/lib/store'
+import { COLSUB, LBL, STATUS, fmtD, fmtMes, prog, todayStr, type Cliente, type Item, type Status } from '@/lib/domain'
+import { ativos, clientesPorId, db, itens, dataProducao } from '@/lib/store'
 import { abrir, salvar } from '@/lib/ui'
 
 const route = useRoute(); const router = useRouter()
@@ -31,9 +30,23 @@ const fTipo = computed({
 const modo = ref('periodo')
 const cicloHistorico = ref('')
 const historico = computed(() => [...new Map(itens.value.filter(i => i.clientId === fCli.value && i.cicloInicio && i.cicloFim).map(i => [i.cicloInicio + '|' + i.cicloFim, { inicio: i.cicloInicio!, fim: i.cicloFim!, tipo: 'contrato' as const }])).entries()].sort(([a], [b]) => b.localeCompare(a)))
-watch([fCli, dataProducao], () => { cicloHistorico.value = '' })
-const referencia = computed(() => dataValida(dataProducao.value) ? dataProducao.value : todayStr())
-const periodos = computed(() => Object.fromEntries(ativos.value.map(c => [c.id, c.id === fCli.value && usaCiclo(c) && cicloHistorico.value ? historico.value.find(([chave]) => chave === cicloHistorico.value)?.[1] || periodoProducao(c, referencia.value) : periodoProducao(c, referencia.value)])))
+watch(fCli, () => { cicloHistorico.value = '' })
+const referencias = reactive<Record<string, string>>({})
+const periodos = computed(() => Object.fromEntries(ativos.value.map(c => [c.id, c.id === fCli.value && usaCiclo(c) && cicloHistorico.value ? historico.value.find(([chave]) => chave === cicloHistorico.value)?.[1] || periodoProducao(c, referencias[c.id] || todayStr()) : periodoProducao(c, referencias[c.id] || todayStr())])))
+function mudarPeriodo(c: Cliente, direcao: -1 | 1) {
+  referencias[c.id] = deslocarPeriodo(c, periodos.value[c.id], direcao).inicio
+  cicloHistorico.value = ''
+  modo.value = 'periodo'
+}
+function ciclosAtuais() {
+  for (const id of Object.keys(referencias)) delete referencias[id]
+  cicloHistorico.value = ''
+  modo.value = 'periodo'
+}
+function novoConteudo() {
+  dataProducao.value = fCli.value ? periodos.value[fCli.value].inicio : todayStr()
+  abrir({ tipo: 'item', clientId: fCli.value || undefined })
+}
 const clientesFiltrados = computed(() => ativos.value.filter(c => !fCli.value || c.id === fCli.value))
 const semVinculo = computed(() => itens.value.filter(i => (!fCli.value || i.clientId === fCli.value) && semCiclo(i, clientesPorId.value[i.clientId])).length)
 const lista = computed(() => itens.value.filter(i => {
@@ -63,7 +76,7 @@ async function mover(i: Item, d: number) {
 <template>
   <div class="flex flex-col gap-5">
     <PageHeader titulo="Produção" :sub="extras ? 'Organize pedidos especiais e entregas fora do contrato.' : 'Conteúdos organizados pelo período de cada cliente.'">
-      <Button v-if="!extras" @click="abrir({ tipo: 'item', clientId: fCli || undefined })"><Plus />Novo conteúdo</Button>
+      <Button v-if="!extras" @click="novoConteudo"><Plus />Novo conteúdo</Button>
     </PageHeader>
 
     <nav class="bg-secondary flex w-fit gap-1 rounded-xl p-1" aria-label="Área de produção">
@@ -73,11 +86,6 @@ async function mover(i: Item, d: number) {
     <DemandasExtras v-if="extras" />
     <EmptyClientes v-else-if="!ativos.length" />
     <template v-else>
-      <div class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
-        <label class="grid gap-1 text-sm">Data de referência da produção<Input v-model="dataProducao" type="date" aria-label="Data de referência da produção" /></label>
-        <Button variant="outline" @click="dataProducao = todayStr(); cicloHistorico = ''; modo = 'periodo'">Ciclos atuais</Button>
-        <p class="text-xs text-muted-foreground">Escolha uma data anterior para consultar o histórico. Este filtro só muda a produção.</p>
-      </div>
       <div class="flex flex-wrap gap-2">
         <NativeSelect v-model="fCli" class="w-full sm:w-64" aria-label="Filtrar cliente">
           <option value="">Todos os clientes</option>
@@ -90,18 +98,26 @@ async function mover(i: Item, d: number) {
         </NativeSelect>
       </div>
 
-      <label v-if="sel && usaCiclo(sel) && historico.length" class="grid gap-1 text-sm">Histórico de ciclos do cliente<NativeSelect v-model="cicloHistorico"><option value="">Período da data selecionada</option><option v-for="[chave, periodo] in historico" :key="chave" :value="chave">{{ rotuloPeriodo(periodo) }}</option></NativeSelect></label>
+      <label v-if="sel && usaCiclo(sel) && historico.length" class="grid gap-1 text-sm">Histórico de ciclos do cliente<NativeSelect v-model="cicloHistorico"><option value="">Ciclo em exibição</option><option v-for="[chave, periodo] in historico" :key="chave" :value="chave">{{ rotuloPeriodo(periodo) }}</option></NativeSelect></label>
       <div class="flex flex-wrap gap-2" aria-label="Conteúdos por período">
         <Button :variant="modo === 'periodo' ? 'default' : 'outline'" @click="modo = 'periodo'">Período selecionado</Button>
         <Button :variant="modo === 'pendentes' ? 'default' : 'outline'" @click="modo = 'pendentes'">Pendências anteriores</Button>
         <Button :variant="modo === 'semCiclo' ? 'default' : 'outline'" @click="modo = 'semCiclo'">Sem ciclo definido ({{ semVinculo }})</Button>
       </div>
       <p v-if="semVinculo" class="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm">{{ semVinculo }} conteúdo(s) aguardam escolha do ciclo. Abra o cartão em “Sem ciclo definido”, selecione o período correto e salve.</p>
-      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        <button v-for="c in clientesFiltrados" :key="c.id" class="rounded-xl border bg-card p-3 text-left text-sm" @click="fCli = c.id">
-          <b>{{ c.nome }}</b><span class="block text-muted-foreground">{{ rotuloPeriodo(periodos[c.id]) }}</span>
-          <span v-if="usaCiclo(c) && periodos[c.id].fim <= new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) && periodos[c.id].fim >= todayStr()" class="text-warning">Ciclo termina em breve</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-muted-foreground">Use as setas para mudar o período de cada cliente.</p>
+        <Button variant="outline" size="sm" @click="ciclosAtuais">Voltar aos ciclos atuais</Button>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-for="c in clientesFiltrados" :key="c.id" class="rounded-xl border bg-card p-3 text-sm">
+          <button class="mb-3 flex w-full items-center gap-2 text-left font-semibold hover:underline" @click="fCli = c.id"><ClientDot :cliente="c" :size="10" />{{ c.nome }}</button>
+          <div class="flex items-center justify-between gap-1">
+            <Button variant="ghost" size="icon" :aria-label="'Período anterior de ' + c.nome" :disabled="!!usaCiclo(c) && periodos[c.id].inicio <= c.inicioContrato!" @click="mudarPeriodo(c, -1)"><ChevronLeft /></Button>
+            <span class="text-center text-xs font-medium tabular">{{ rotuloPeriodo(periodos[c.id]) }}</span>
+            <Button variant="ghost" size="icon" :aria-label="'Próximo período de ' + c.nome" @click="mudarPeriodo(c, 1)"><ChevronRight /></Button>
+          </div>
+        </div>
       </div>
       <Card v-if="sel && resumo" class="flex-row flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4">
         <span class="flex items-center gap-2 font-semibold"><ClientDot :cliente="sel" :size="12" />{{ sel.nome }}</span>
