@@ -62,6 +62,7 @@ function editar(c?: ContaPagar) {
 }
 async function enviar() {
   if (ocupado.value) return
+  if (String(f.valor).trim() === '') { erro.value = 'Informe o valor, mesmo que seja zero.'; return }
   const dados = { ...f, descricao: f.descricao.trim(), fornecedor: f.fornecedor.trim(), categoria: f.categoria.trim(), observacoes: f.observacoes.trim(), valor: Math.round(Number(f.valor) * 100) / 100, pagoEm: f.pago ? f.pagoEm : '', tipoRegistro: 'conta_pagar' as const, atualizado: Date.now() }
   erro.value = validarConta(dados)
   if (erro.value) return
@@ -161,7 +162,7 @@ async function alterar(c: ContaPagar, dados: Record<string, unknown>, mensagem: 
           <Field label="Descrição" for="cpDescricao" class="sm:col-span-2"><Input id="cpDescricao" v-model="f.descricao" required maxlength="200" placeholder="Ex.: edição de vídeos, aluguel, assinatura" :disabled="ocupado" /></Field>
           <Field label="Fornecedor / beneficiário" for="cpFornecedor"><Input id="cpFornecedor" v-model="f.fornecedor" maxlength="150" :disabled="ocupado" /></Field>
           <Field label="Categoria" for="cpCategoria"><Input id="cpCategoria" v-model="f.categoria" maxlength="80" placeholder="Ex.: software, produção" :disabled="ocupado" /></Field>
-          <Field label="Valor (R$)" for="cpValor"><ValorInput id="cpValor" v-model="f.valor" type="number" min="0.01" step="0.01" required :disabled="ocupado" /></Field>
+          <Field label="Valor (R$)" for="cpValor"><ValorInput id="cpValor" v-model="f.valor" type="number" min="0" step="0.01" required :disabled="ocupado" /></Field>
           <Field :label="repetir ? 'Primeiro vencimento' : 'Vencimento'" for="cpVencimento"><Input id="cpVencimento" v-model="f.vencimento" type="date" required :disabled="ocupado" /></Field>
           <template v-if="!atual?.recorrenciaId">
             <label class="flex items-center gap-2 text-sm sm:col-span-2"><input v-model="repetir" type="checkbox" class="accent-primary size-4" :disabled="ocupado">Repetir todos os meses</label>

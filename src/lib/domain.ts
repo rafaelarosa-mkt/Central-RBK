@@ -92,7 +92,7 @@ export function statusConta(conta: Pick<ContaPagar, 'pago' | 'vencimento'>, hoje
 export function validarConta(conta: Pick<ContaPagar, 'descricao' | 'valor' | 'vencimento' | 'pago' | 'pagoEm'>) {
   const dataValida = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d
   if (!conta.descricao.trim()) return 'Informe a descrição da conta.'
-  if (!Number.isFinite(conta.valor) || conta.valor <= 0) return 'Informe um valor maior que zero.'
+  if (!Number.isFinite(conta.valor) || conta.valor < 0) return 'Informe um valor igual ou maior que zero.'
   if (!dataValida(conta.vencimento)) return 'Informe uma data de vencimento válida.'
   if (conta.pago && (!dataValida(conta.pagoEm) || conta.pagoEm > todayStr())) return 'Informe a data do pagamento, até hoje.'
   return ''

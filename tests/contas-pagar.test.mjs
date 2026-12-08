@@ -10,7 +10,7 @@ test('classifica vencimentos e prioriza pagamento registrado', () => {
 })
 test('valida valores, datas reais e data de pagamento', () => {
   assert.equal(validarConta(conta), '')
-  for (const patch of [{ descricao: ' ' }, { valor: 0 }, { valor: -5 }, { valor: Infinity }, { vencimento: '2026-02-30' }, { pago: true, pagoEm: '' }, { pago: true, pagoEm: '2999-01-01' }]) assert.notEqual(validarConta({ ...conta, ...patch }), '')
+  for (const patch of [{ descricao: ' ' }, { valor: -5 }, { valor: Infinity }, { vencimento: '2026-02-30' }, { pago: true, pagoEm: '' }, { pago: true, pagoEm: '2999-01-01' }]) assert.notEqual(validarConta({ ...conta, ...patch }), '')
   assert.equal(validarConta({ ...conta, pago: true, pagoEm: '2025-01-01' }), '')
 })
 test('recorrência inclui o último mês e conserva o dia original após fevereiro', () => {
@@ -36,4 +36,13 @@ test('conversão reaproveita a primeira conta e mantém parcelas futuras em aber
   assert.equal(geradas[2].totalParcelas, 3)
   assert.deepEqual(geradas.map(c => c.id), gerarContasMensais(base, '2027-01', 'serie-teste', 'conta-existente').map(c => c.id))
   assert.equal(geradas.reduce((n, c) => n + c.valor, 0), 3 * conta.valor)
+})
+
+test('permite previsão zerada e mantém doze cartões futuros sem pagamento', () => {
+ const base = { ...conta, descricao: 'Cartão de crédito', valor: 0, vencimento: '2027-01-10', tipoRegistro: 'conta_pagar' }
+ assert.equal(validarConta(base), '')
+ const geradas = gerarContasMensais(base, '2027-12', 'cartao-zero')
+ assert.equal(geradas.length, 12)
+ assert.ok(geradas.every(c => c.valor === 0 && !c.pago && !c.pagoEm))
+ assert.equal(geradas[11].vencimento, '2027-12-10')
 })
