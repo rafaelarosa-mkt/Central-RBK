@@ -65,3 +65,10 @@ test('setas percorrem ciclos sem perder o dia do contrato e respeitam o primeiro
   const mensal = { ...c, periodoProducao: 'mensal' }
   assert.equal(deslocarPeriodo(mensal, periodoProducao(mensal, '2026-12-10'), 1).inicio, '2027-01-01')
 })
+
+test('retorno mensal conta conteúdos pelo mês salvo mesmo com metadados de ciclo', () => {
+  const itens = [i, { ...i, id: '2', mes: '2026-12', tipo: 'video' }, { ...i, id: '3', mes: '2026-12', cicloInicio: undefined, cicloFim: undefined }]
+  assert.equal(prog(c, '2026-11', itens).usados, 1)
+  assert.equal(prog(c, '2026-12', itens).usados, 2)
+  assert.equal(prog(c, '2027-01', itens).usados, 0)
+})

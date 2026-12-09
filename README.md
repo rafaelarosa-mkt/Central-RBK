@@ -52,14 +52,10 @@ Abra http://127.0.0.1:5173. O painel pede o login do Supabase.
 Para importar um JSON da Central RBK, entre com a conta autorizada e clique em **Restaurar backup**. O backup importa os registros por ID. Os arquivos anexados ficam no Storage e são armazenados separadamente.
 
 
-## Produção por ciclo do contrato
+## Produção mensal
 
-Em Clientes > Editar, escolha Organização da produção: Mês calendário ou Ciclo do contrato. No segundo caso, preencha Início do contrato. O total de conteúdos vale para cada ciclo e reúne posts e vídeos. Exemplo: início em 15/11 gera o período 15/11 a 14/12. Para dias 29–31, o início é ajustado ao último dia nos meses mais curtos e retorna ao dia original no mês seguinte.
+Todos os clientes usam o mês calendário. Use as setas do mês no topo da Produção para consultar dezembro, janeiro, fevereiro e os demais meses. O painel, a cota de conteúdos e o formulário de conteúdo seguem o mês selecionado.
 
-Na Produção, use as setas no cartão de cada cliente para voltar ou avançar o período, exibido pelas datas de início e fim. Cada cliente mantém sua própria seleção. Use Voltar aos ciclos atuais para retornar aos períodos de hoje; o histórico também permite consultar ciclos já registrados. A navegação não altera o mês financeiro. Pendências anteriores ficam em uma aba própria. O painel mostra os períodos atuais.
+A organização considera o campo mês já salvo em cada conteúdo. Conteúdos antigos mantêm seu mês original; os criados durante o uso de ciclos mantêm o mês de início do ciclo, podendo ser editados individualmente. As informações antigas de ciclo permanecem no backup, mas não interferem na produção nem aparecem na interface. Nenhum conteúdo foi excluído ou duplicado.
 
-Nenhum conteúdo existente é redistribuído automaticamente. Ao ativar ciclos, os registros ainda sem vínculo aparecem em Sem ciclo definido. Abra cada conteúdo, escolha uma data dentro do pacote correto e salve. A data de publicação não transfere um conteúdo entre ciclos. Os intervalos já atribuídos permanecem gravados nos conteúdos.
-
-Para voltar ao formato mensal, selecione Mês calendário no cliente. O mês original dos conteúdos antigos é preservado; conteúdos novos criados em ciclos usam o mês de início do ciclo como referência mensal. As datas dos ciclos também são preservadas para eventual reativação.
-
-Financeiro, contas a pagar, valores, permutas, vencimentos e datas de pagamento continuam com as regras anteriores. Visitas e demandas extras mantêm sua organização própria.
+Financeiro, contas a pagar, visitas e demandas extras mantêm suas regras anteriores.

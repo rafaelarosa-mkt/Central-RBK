@@ -43,7 +43,7 @@ const NAV = [
   { to: '/clientes', label: 'Clientes', icon: Users },
 ]
 const ativo = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
-const mostraMes = computed(() => route.name !== 'agenda' && route.name !== 'clientes' && route.name !== 'producao')
+const mostraMes = computed(() => route.name !== 'agenda' && route.name !== 'clientes')
 
 const inputRestore = ref<HTMLInputElement>()
 function baixarBackup() {

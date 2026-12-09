@@ -17,8 +17,7 @@ import {
   STATUS, LBL, TIPOS_EV, addDias, contrato, ctLabel, fmtBR, fmtD, fmtLongo, fmtMes, pad,
   pagStatus, prog, todayStr, vencData, valoresPagamento, ymNow, type Cliente,
 } from '@/lib/domain'
-import { agenda, ativos, clientesPorId, db, itens, mesAtual, dataProducao, pagamentos, demandasExtras } from '@/lib/store'
-import { periodoProducao, pertencePeriodo, rotuloPeriodo, semCiclo, pendenteAnterior, usaCiclo } from '@/lib/ciclos'
+import { agenda, ativos, clientesPorId, db, itens, mesAtual, pagamentos, demandasExtras } from '@/lib/store'
 import { financeiroExtras } from '@/lib/extras'
 import { abrir, salvar } from '@/lib/ui'
 import { useGoogleCalendar } from '@/lib/google-calendar'
@@ -31,13 +30,9 @@ const compromissosHoje = computed(() => [...agenda.value, ...eventosGoogle.value
   .filter(e => e.data === hoje)
   .sort((a, b) => (a.hora || '00:00').localeCompare(b.hora || '00:00')))
 
-const linhas = computed(() => ativos.value.map(c => {
-  const periodo = periodoProducao(c, hoje)
-  return { c, periodo, p: prog(c, hoje.slice(0, 7), itens.value, i => pertencePeriodo(i, c, periodo)),
-    pendentes: itens.value.filter(i => pendenteAnterior(i, c, periodo)).length,
-    semVinculo: itens.value.filter(i => i.clientId === c.id && semCiclo(i, c)).length,
-    st: pagStatus(c, mesAtual.value, pagamentos.value) }
-}))
+const linhas = computed(() => ativos.value.map(c => ({
+  c, p: prog(c, mesAtual.value, itens.value), st: pagStatus(c, mesAtual.value, pagamentos.value),
+})))
 
 const totais = computed(() => {
   const extras = financeiroExtras(demandasExtras.value, mesAtual.value, hoje)
@@ -52,7 +47,7 @@ const totais = computed(() => {
 })
 
 const etapas = computed(() => {
-  const its = linhas.value.flatMap(l => l.p.its)
+  const its = itens.value.filter(i => i.mes === mesAtual.value)
   const total = its.length
   return { total, por: STATUS.map(s => ({ s, n: its.filter(i => (i.status || 'roteiro') === s).length })) }
 })
@@ -87,7 +82,7 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
   <div class="flex flex-col gap-6">
     <PageHeader titulo="Painel" :sub="`Hoje é ${fmtLongo(hoje)}.`">
       <Button variant="outline" @click="abrir({ tipo: 'evento', data: hoje })"><CalendarPlus />Agendar</Button>
-      <Button @click="dataProducao = hoje; abrir({ tipo: 'item' })">Novo conteúdo</Button>
+      <Button @click="abrir({ tipo: 'item' })">Novo conteúdo</Button>
     </PageHeader>
 
     <Card class="gap-4">
@@ -123,7 +118,7 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
     <template v-else>
       <!-- números do mês -->
       <section>
-        <p class="text-muted-foreground mb-2.5 text-xs font-bold tracking-wider uppercase">Produção: períodos atuais · Financeiro: {{ fmtMes(mesAtual) }}</p>
+        <p class="text-muted-foreground mb-2.5 text-xs font-bold tracking-wider uppercase">Mês de {{ fmtMes(mesAtual) }}</p>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
           <Card class="gap-3">
             <CardHeader><CardDescription>Conteúdos cadastrados / plano</CardDescription>
@@ -155,8 +150,8 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
       <Card class="gap-4">
         <CardHeader>
           <CardTitle>Produção por etapa</CardTitle>
-          <CardDescription>{{ etapas.total }} conteúdo{{ etapas.total === 1 ? '' : 's' }} nos períodos atuais dos clientes</CardDescription>
-          <CardAction><Button variant="ghost" size="sm" @click="dataProducao = hoje; router.push('/producao')">Abrir quadro<ChevronRight /></Button></CardAction>
+          <CardDescription>{{ etapas.total }} conteúdo{{ etapas.total === 1 ? '' : 's' }} cadastrado{{ etapas.total === 1 ? '' : 's' }} em {{ fmtMes(mesAtual) }}</CardDescription>
+          <CardAction><Button variant="ghost" size="sm" @click="router.push('/producao')">Abrir quadro<ChevronRight /></Button></CardAction>
         </CardHeader>
         <CardContent class="flex flex-col gap-3">
           <div class="bg-secondary flex h-3 w-full overflow-hidden rounded-full" role="img" :aria-label="etapas.por.map(e => `${LBL.video[e.s]}: ${e.n}`).join(', ')">
@@ -211,13 +206,13 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
 
       <!-- clientes no mês -->
       <Card class="gap-2">
-        <CardHeader><CardTitle>Períodos atuais dos clientes</CardTitle><CardDescription>Toque num cliente para ver a produção dele</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Clientes no mês</CardTitle><CardDescription>Toque num cliente para ver a produção dele</CardDescription></CardHeader>
         <CardContent class="px-0">
-          <button v-for="{ c, p, st, periodo, pendentes, semVinculo } in linhas" :key="c.id" type="button"
+          <button v-for="{ c, p, st } in linhas" :key="c.id" type="button"
             class="hover:bg-secondary/60 grid w-full grid-cols-1 gap-3 border-t px-5 py-3.5 text-left first:border-t-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-4"
-            @click="dataProducao = hoje; router.push({ path: '/producao', query: { cliente: c.id } })">
+            @click="router.push({ path: '/producao', query: { cliente: c.id } })">
             <span class="flex min-w-0 items-center gap-2.5"><ClientDot :cliente="c" />
-              <span class="min-w-0"><span class="block truncate font-semibold">{{ c.nome }}</span><span class="text-muted-foreground block truncate text-xs">{{ rotuloPeriodo(periodo) }}</span></span></span>
+              <span class="min-w-0"><span class="block truncate font-semibold">{{ c.nome }}</span><span class="text-muted-foreground block truncate text-xs">{{ c.plano || 'Plano não informado' }}</span></span></span>
             <span class="flex flex-col gap-1.5">
               <span class="text-muted-foreground flex justify-between text-xs"><span>Conteúdos do plano</span><span class="text-foreground font-bold tabular">{{ p.usados }}/{{ p.meta }}</span></span>
               <Progress :model-value="pct(p.usados, p.meta)" :indicator-class="p.usados >= p.meta ? 'bg-success' : ''" />
@@ -225,7 +220,6 @@ const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : 0)
             <span class="text-xs text-muted-foreground">{{ p.posts }} posts · {{ p.videos }} vídeos<br>{{ p.pub }} publicados</span>
             <span class="flex flex-wrap items-center gap-1.5">
               <Badge :variant="p.excedentes ? 'danger' : 'muted'">{{ p.excedentes ? p.excedentes + ' acima do plano' : p.restantes + ' disponíveis' }}</Badge>
-              <Badge v-if="pendentes" variant="warning">{{ pendentes }} pendências anteriores</Badge><Badge v-if="semVinculo" variant="warning">{{ semVinculo }} sem ciclo</Badge><Badge v-if="usaCiclo(c) && periodo.fim <= addDias(hoje, 5)" variant="info">Ciclo termina em breve</Badge>
               <Badge v-if="p.aProg" variant="info">{{ p.aProg }} a programar</Badge>
               <PagBadge :status="st" />
             </span>

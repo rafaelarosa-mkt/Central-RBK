@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, configurado } from './supabase'
 import type { Cliente, ContaPagar, Evento, Item, Pagamento } from './domain'
-import { todayStr, ymNow } from './domain'
+import { ymNow } from './domain'
 import { aplicarRegistro, criarListaEstavel, criarFiltroEstavel } from './sincronizacao'
 import { criarGravador } from './gravacoes'
 import type { DemandaExtra } from './extras'
@@ -23,7 +23,6 @@ export const authPronto = ref(false)
 export const carregado = ref(false)
 export const erroDados = ref('')
 export const mesAtual = ref(ymNow())
-export const dataProducao = ref(todayStr())
 
 const lista = <T>(col: Colecao) => {
   const montar = criarListaEstavel<T>()
