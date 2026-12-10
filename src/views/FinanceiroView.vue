@@ -32,7 +32,7 @@ async function pagarExtra(d: DemandaExtra) {
 const linhas = computed(() => ativos.value.map(c => {
   const p = pagamentos.value[`${c.id}_${mesAtual.value}`]
   const valores = valoresPagamento(c, p)
-  return { c, p, st: pagStatus(c, mesAtual.value, pagamentos.value), val: valores.dinheiro, permuta: valores.permuta }
+  return { c, p, venc: vencData(c, mesAtual.value), st: pagStatus(c, mesAtual.value, pagamentos.value), val: valores.dinheiro, permuta: valores.permuta }
 }))
 const tot = computed(() => {
   let prev = extras.value.previsto, rec = extras.value.recebido, atr = extras.value.atrasado, permuta = 0
@@ -46,7 +46,7 @@ const termoBusca = computed(() => busca.value.trim().toLocaleLowerCase('pt-BR'))
 const filtradas = computed(() => linhas.value
   .filter(l => l.c.nome.toLocaleLowerCase('pt-BR').includes(termoBusca.value))
   .filter(l => filtro.value === 'todos' || (filtro.value === 'pendentes' ? l.st !== 'pago' && l.st !== 'dispensado' && l.val > 0 : l.st === filtro.value))
-  .sort((a, b) => ordem[a.st] - ordem[b.st] || (a.c.diaPgto || 32) - (b.c.diaPgto || 32) || a.c.nome.localeCompare(b.c.nome, 'pt-BR')))
+  .sort((a, b) => ordem[a.st] - ordem[b.st] || (a.venc ?? '9').localeCompare(b.venc ?? '9') || a.c.nome.localeCompare(b.c.nome, 'pt-BR')))
 const percentual = computed(() => tot.value.prev > 0 ? Math.min(100, Math.max(0, tot.value.rec / tot.value.prev * 100)) : 0)
 const recebidos = computed(() => linhas.value.filter(l => l.st === 'pago' && l.val > 0).length + extras.value.linhas.filter(d => d.pagoExtra).length)
 const cobrados = computed(() => linhas.value.filter(l => l.st !== 'dispensado' && l.val > 0).length + extras.value.linhas.length)
@@ -142,12 +142,12 @@ async function salvarMes() {
         </CardHeader>
         <CardContent class="px-0">
           <p v-if="!filtradas.length" class="text-muted-foreground px-5 py-10 text-center text-sm">Nenhum cliente encontrado com esses filtros.</p>
-          <div v-for="{ c, p, st, val, permuta } in filtradas" :key="c.id" v-memo="[c, p, st, val, permuta, mesAtual, valoresVisiveis, gravacoesPendentes.has('pagamentos/' + c.id + '_' + mesAtual)]" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-5 py-3.5 first:border-t-0">
+          <div v-for="{ c, p, venc, st, val, permuta } in filtradas" :key="c.id" v-memo="[c, p, st, val, permuta, mesAtual, valoresVisiveis, gravacoesPendentes.has('pagamentos/' + c.id + '_' + mesAtual)]" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-5 py-3.5 first:border-t-0">
             <div class="flex min-w-0 flex-[1_1_220px] items-center gap-2.5">
               <ClientDot :cliente="c" />
               <div class="min-w-0">
                 <p class="truncate font-semibold">{{ c.nome }}</p>
-                <p class="text-muted-foreground text-xs">{{ st === 'dispensado' ? (p?.motivo || 'Sem prestação de serviço neste mês') : c.diaPgto ? `Vence em ${fmtD(vencData(c, mesAtual) || undefined)}` : 'Sem dia de pagamento' }}<template v-if="st === 'pago' && p?.pagoEm"> · pago em {{ fmtD(p.pagoEm) }}</template><template v-if="c.obsPgto"> · {{ c.obsPgto }}</template></p>
+                <p class="text-muted-foreground text-xs">{{ st === 'dispensado' ? (p?.motivo || 'Sem prestação de serviço neste mês') : venc ? `Vence em ${fmtD(venc)}` : 'Sem dia de pagamento' }}<template v-if="st === 'pago' && p?.pagoEm"> · pago em {{ fmtD(p.pagoEm) }}</template><template v-if="c.obsPgto"> · {{ c.obsPgto }}</template></p>
               </div>
             </div>
             <PagBadge :status="st" />

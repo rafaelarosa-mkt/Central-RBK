@@ -23,6 +23,7 @@ export interface Cliente {
   valor?: number
   valorPermuta?: number
   diaPgto?: number | null
+  vencimentosMensais?: Record<string, number>
   obsPgto?: string
   obs?: string
   cor?: string
@@ -148,7 +149,13 @@ export const fmtBR = (d?: string) => { if (!d) return ''; const [y, m, dd] = d.s
 export const fmtLongo = (d: string) => { const x = new Date(d + 'T12:00'); return `${DIASL[x.getDay()]}, ${x.getDate()} de ${MESES[x.getMonth()]}` }
 
 export const cor = (c?: Cliente) => c?.cor || CORES[7]
-export const vencData = (c: Cliente, m: string) => (c.diaPgto ? `${m}-${pad(Math.min(+c.diaPgto, dim(m)))}` : null)
+export function vencData(c: Cliente, m: string) {
+  const excecao = c.vencimentosMensais?.[m]
+  const dia = typeof excecao === 'number' && Number.isInteger(excecao) && excecao >= 1 && excecao <= 31
+    ? excecao
+    : c.diaPgto
+  return dia ? `${m}-${pad(Math.min(+dia, dim(m)))}` : null
+}
 
 export function valoresPagamento(c: Cliente, p?: Pagamento) {
   const dinheiro = Math.max(0, Number(p?.valor ?? c.valor) || 0)
