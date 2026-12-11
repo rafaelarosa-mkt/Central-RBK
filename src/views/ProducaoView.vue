@@ -95,6 +95,7 @@ async function mover(i: Item, d: number) {
               <p class="leading-snug font-semibold break-words">{{ i.titulo || 'Sem título' }}</p>
               <div class="flex flex-wrap gap-1">
                 <Badge variant="muted">{{ tp(i) === 'post' ? 'Post' : 'Vídeo' }}<template v-if="tp(i) === 'post' && col.ix < 3"> · {{ LBL.post[col.s] }}</template></Badge>
+                <Badge v-if="typeof i.adiantadoDe === 'string' && i.adiantadoDe" variant="info">Adiantado de {{ fmtMes(i.adiantadoDe) }}</Badge>
                 <Badge v-if="i.roteiro" variant="outline"><FileText />roteiro</Badge>
                 <Badge v-if="(i.anexos || []).length" variant="outline"><Paperclip />{{ i.anexos!.length }}</Badge>
                 <Badge v-if="i.dataGravacao && col.ix < 1" variant="outline">grava {{ fmtD(i.dataGravacao) }}</Badge>

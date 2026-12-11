@@ -274,3 +274,18 @@ export function msgCobranca(c: Cliente, m: string, valor: number, st: PagStatus)
     : `o pagamento vence no dia ${fmtD(venc || '')}`
   return `Olá, ${nome}! Tudo bem?\n\nPassando para lembrar que ${quando}, referente aos serviços de ${fmtMes(m).split(' ')[0]} da RBK Mídias, no valor de ${brl(valor)}.\n\nChave Pix: 59612603000197\n\nQualquer dúvida, estamos à disposição. Obrigado!`
 }
+
+export function mesesDoPlano(c: Cliente, inicio: string, itens: Item[], quantidade: number, ignorarId?: string) {
+  const meta = conteudosMensais(c)
+  const ocupados = new Map<string, number>()
+  if (meta) for (const i of itens) {
+    if (i.clientId !== c.id || i.id === ignorarId || i.mes < inicio || i.tipoRegistro === 'visita' || i.tipoRegistro === 'demanda_extra') continue
+    ocupados.set(i.mes, (ocupados.get(i.mes) ?? 0) + 1)
+  }
+  let mes = inicio
+  return Array.from({ length: quantidade }, () => {
+    while (meta && (ocupados.get(mes) ?? 0) >= meta) mes = addMes(mes, 1)
+    ocupados.set(mes, (ocupados.get(mes) ?? 0) + 1)
+    return mes
+  })
+}

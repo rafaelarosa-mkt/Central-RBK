@@ -9,7 +9,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import Field from './Field.vue'
 import BriefingResumo from './BriefingResumo.vue'
-import { LBL, STATUS, prog, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
+import { LBL, STATUS, prog, mesesDoPlano, fmtMes, addMes, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
 import { arquivos, ativos, clientesPorId, db, itens, mesAtual } from '@/lib/store'
 import { fechar, modal, salvar } from '@/lib/ui'
 
@@ -19,6 +19,17 @@ const novo = computed(() => !atual.value)
 const f = reactive({ clientId: '', tipo: 'video' as Tipo, mes: '', titulo: '', status: 'roteiro' as Status, dataGravacao: '', dataPost: '', roteiro: '', qtd: 1 })
 const clienteBriefing = computed(() => clientesPorId.value[f.clientId])
 const cota = computed(() => clienteBriefing.value ? prog(clienteBriefing.value, f.mes, itens.value) : null)
+const destinos = computed(() => {
+  const c = clienteBriefing.value, i = atual.value
+  if (!c || !f.mes) return []
+  if (i && i.clientId === c.id && i.mes === f.mes) return [i.mes]
+  return mesesDoPlano(c, f.mes, itens.value, i ? 1 : Math.max(1, Math.min(30, Math.floor(Number(f.qtd)) || 1)), i?.id)
+})
+const previsao = computed(() => {
+  const totais = new Map<string, number>()
+  for (const mes of destinos.value) totais.set(mes, (totais.get(mes) ?? 0) + 1)
+  return [...totais].map(([mes, n]) => n + ' em ' + fmtMes(mes)).join(' · ')
+})
 const anexos = ref<Anexo[]>([])
 const enviando = ref(false)
 const confirmarExcluir = ref(false)
@@ -51,20 +62,26 @@ const gravando = ref(false)
 async function enviar() {
   if (gravando.value) return
   if (!f.clientId || !f.mes) { toast.error('Escolha o cliente e o mês.'); return }
+  const meses = destinos.value
+  if (!meses.length) return
+  const aviso = meses.some(m => m !== f.mes) ? previsao.value : ''
   const { qtd, ...campos } = f
   const d = { ...campos, anexos: anexos.value, atualizado: Date.now() }
   gravando.value = true
   try {
   if (novo.value) {
-    const q = Math.max(1, Math.min(30, Number(qtd) || 1))
+    const q = meses.length
     const base = d.titulo || (d.tipo === 'post' ? 'Post' : 'Vídeo')
     const ok = await salvar(async () => {
-      await db.criarLote('itens', Array.from({ length: q }, (_, i) => ({ ...d, titulo: q > 1 ? base + ' ' + (i + 1) : base, anexos: i === 0 ? d.anexos : [], roteiro: i === 0 ? d.roteiro : '' })))
-    }, q > 1 ? `${q} conteúdos criados` : 'Conteúdo criado')
+      await db.criarLote('itens', meses.map((mes, i) => ({ ...d, mes, adiantadoDe: mes !== d.mes ? d.mes : '', titulo: q > 1 ? base + ' ' + (i + 1) : base, anexos: i === 0 ? d.anexos : [], roteiro: i === 0 ? d.roteiro : '' })))
+    }, aviso || (q > 1 ? `${q} conteúdos criados` : 'Conteúdo criado'))
     if (ok) fechar()
   } else {
     const { id, ...resto } = atual.value as Item
-    if (await salvar(() => db.salvar('itens', id, { ...resto, ...d }), 'Conteúdo salvo')) fechar()
+    const origem = atual.value!.mes
+    const adiantadoDe = d.clientId !== atual.value!.clientId ? (aviso ? d.mes : '')
+      : meses[0] === origem ? resto.adiantadoDe || '' : meses[0] > origem ? origem : ''
+    if (await salvar(() => db.salvar('itens', id, { ...resto, ...d, mes: meses[0], adiantadoDe }), aviso || 'Conteúdo salvo')) fechar()
   }
   } finally { gravando.value = false }
 }
@@ -102,6 +119,8 @@ const rotuloEtapa = (s: Status) => (LBL.video[s] === LBL.post[s] ? LBL.video[s] 
           </div>
         </fieldset>
         <p v-if="cota" class="rounded-lg bg-secondary p-3 text-sm sm:col-span-2">Plano do mês: <b>{{ cota.usados }}/{{ cota.meta }} conteúdos</b> · {{ cota.restantes }} disponíveis. Posts e vídeos contam juntos desde o cadastro.<span v-if="cota.excedentes" class="text-destructive"> {{ cota.excedentes }} acima do plano.</span></p>
+        <p v-if="destinos.some(m => m !== f.mes)" role="status" class="rounded-lg bg-accent p-3 text-sm sm:col-span-2">A cota mensal será respeitada. <b>{{ previsao }}</b>. Os conteúdos adiantados descontam da cota do mês de destino.</p>
+        <Button v-if="atual && atual.clientId === f.clientId && atual.mes === f.mes && cota?.meta && cota.excedentes" variant="outline" type="button" class="sm:col-span-2" @click="f.mes = addMes(f.mes, 1)">Adiantar para {{ fmtMes(addMes(f.mes, 1)) }}</Button>
         <Field label="Mês de entrega" for="iMes"><Input id="iMes" v-model="f.mes" type="month" required /></Field>
         <Field label="Título" for="iTit" class="sm:col-span-2"><Input id="iTit" v-model="f.titulo" placeholder="Ex.: Casa no Parque dos Anjos · tour" /></Field>
         <Field v-if="novo" label="Quantidade" for="iQtd" hint="Cria vários de uma vez, numerados."><Input id="iQtd" v-model="f.qtd" type="number" min="1" max="30" /></Field>
