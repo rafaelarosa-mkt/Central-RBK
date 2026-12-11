@@ -17,7 +17,7 @@ import {
   STATUS, LBL, TIPOS_EV, addDias, contrato, ctLabel, fmtBR, fmtD, fmtLongo, fmtMes, pad,
   pagStatus, prog, todayStr, vencData, valoresPagamento, ymNow, type Cliente,
 } from '@/lib/domain'
-import { agenda, ativos, clientesPorId, db, itens, mesAtual, pagamentos, demandasExtras } from '@/lib/store'
+import { agenda, ativos, clientesPorId, db, itensMes, itensPorClienteMes, mesAtual, pagamentos, demandasExtras } from '@/lib/store'
 import { financeiroExtras } from '@/lib/extras'
 import { abrir, salvar } from '@/lib/ui'
 import { useGoogleCalendar } from '@/lib/google-calendar'
@@ -31,7 +31,7 @@ const compromissosHoje = computed(() => [...agenda.value, ...eventosGoogle.value
   .sort((a, b) => (a.hora || '00:00').localeCompare(b.hora || '00:00')))
 
 const linhas = computed(() => ativos.value.map(c => ({
-  c, p: prog(c, mesAtual.value, itens.value), st: pagStatus(c, mesAtual.value, pagamentos.value),
+  c, p: prog(c, mesAtual.value, itensPorClienteMes.value.get(c.id) ?? []), st: pagStatus(c, mesAtual.value, pagamentos.value),
 })))
 
 const totais = computed(() => {
@@ -47,7 +47,7 @@ const totais = computed(() => {
 })
 
 const etapas = computed(() => {
-  const its = itens.value.filter(i => i.mes === mesAtual.value)
+  const its = itensMes.value
   const total = its.length
   return { total, por: STATUS.map(s => ({ s, n: its.filter(i => (i.status || 'roteiro') === s).length })) }
 })

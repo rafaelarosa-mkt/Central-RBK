@@ -11,7 +11,7 @@ import PageHeader from '@/components/app/PageHeader.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
 import DemandasExtras from '@/components/app/DemandasExtras.vue'
 import { COLSUB, LBL, STATUS, fmtD, fmtMes, pad, prog, type Item, type Status } from '@/lib/domain'
-import { ativos, clientesPorId, db, itens, mesAtual } from '@/lib/store'
+import { ativos, clientesPorId, db, itensMes, itensPorClienteMes, mesAtual } from '@/lib/store'
 import { abrir, salvar } from '@/lib/ui'
 
 const route = useRoute(); const router = useRouter()
@@ -26,13 +26,12 @@ const fTipo = computed({
   set: v => router.replace({ query: { ...route.query, tipo: v || undefined } }),
 })
 
-const lista = computed(() => itens.value.filter(i => i.mes === mesAtual.value
-  && (!fCli.value || i.clientId === fCli.value)
-  && (!fTipo.value || (i.tipo || 'video') === fTipo.value)))
+const selecionados = computed(() => fCli.value ? itensPorClienteMes.value.get(fCli.value) ?? [] : itensMes.value)
+const lista = computed(() => fTipo.value ? selecionados.value.filter(i => (i.tipo || 'video') === fTipo.value) : selecionados.value)
 const ord = (a: Item, b: Item) => (a.dataGravacao || a.dataPost || '9').localeCompare(b.dataGravacao || b.dataPost || '9') || (a.titulo || '').localeCompare(b.titulo || '')
 const colunas = computed(() => STATUS.map((s, ix) => ({ s, ix, itens: lista.value.filter(i => (i.status || 'roteiro') === s).sort(ord) })))
 const sel = computed(() => (fCli.value ? clientesPorId.value[fCli.value] : undefined))
-const resumo = computed(() => (sel.value ? prog(sel.value, mesAtual.value, itens.value) : null))
+const resumo = computed(() => (sel.value ? prog(sel.value, mesAtual.value, selecionados.value) : null))
 
 const tp = (i: Item) => (i.tipo === 'post' ? 'post' : 'video') as 'post' | 'video'
 const movendo = reactive(new Set<string>())

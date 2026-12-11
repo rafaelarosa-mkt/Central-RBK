@@ -1,5 +1,5 @@
 // Estado compartilhado da Central, sincronizado com o Supabase em tempo real.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowReactive } from 'vue'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, configurado } from './supabase'
 import type { Cliente, ContaPagar, Evento, Item, Pagamento } from './domain'
@@ -14,8 +14,10 @@ const TABELA = 'RBK DADOS'
 type Colecao = 'clients' | 'itens' | 'pagamentos' | 'agenda'
 const COLECOES: Colecao[] = ['clients', 'itens', 'pagamentos', 'agenda']
 
-const cache = reactive<Record<Colecao, Record<string, Record<string, unknown>>>>({
-  clients: {}, itens: {}, pagamentos: {}, agenda: {},
+// Writes replace complete rows. Track row changes without proxying nested JSON.
+const novaColecao = () => shallowReactive<Record<string, Record<string, unknown>>>({})
+const cache = shallowReactive<Record<Colecao, ReturnType<typeof novaColecao>>>({
+  clients: novaColecao(), itens: novaColecao(), pagamentos: novaColecao(), agenda: novaColecao(),
 })
 
 export const session = ref<Session | null>(null)
@@ -35,6 +37,16 @@ const filtrarPlano = criarFiltroEstavel<Item>(i => i.tipoRegistro !== 'demanda_e
 const filtrarExtras = criarFiltroEstavel<Item>(i => i.tipoRegistro === 'demanda_extra')
 const filtrarVisitas = criarFiltroEstavel<Item>(i => i.tipoRegistro === 'visita')
 export const itens = computed(() => filtrarPlano(registrosProducao.value))
+export const itensMes = computed(() => itens.value.filter(i => i.mes === mesAtual.value))
+export const itensPorClienteMes = computed(() => {
+  const grupos = new Map<string, Item[]>()
+  for (const item of itensMes.value) {
+    const grupo = grupos.get(item.clientId)
+    if (grupo) grupo.push(item)
+    else grupos.set(item.clientId, [item])
+  }
+  return grupos
+})
 export const demandasExtras = computed(() => filtrarExtras(registrosProducao.value) as unknown as DemandaExtra[])
 export const visitas = computed(() => filtrarVisitas(registrosProducao.value) as unknown as Visita[])
 export const agenda = lista<Evento>('agenda')
@@ -207,7 +219,7 @@ export function iniciarAuth() {
       revisoes.clear()
       carregado.value = false
       erroDados.value = ''
-      COLECOES.forEach(col => (cache[col] = {}))
+      COLECOES.forEach(col => (cache[col] = novaColecao()))
     }
 
     const autorizado = atual?.user.app_metadata.central_rbk === true

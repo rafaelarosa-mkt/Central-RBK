@@ -2,6 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { ocultarValores } from '@/lib/privacidade'
 import OlhoValores from '@/components/app/OlhoValores.vue'
+import { anteciparTela } from '@/router'
 import { useRoute } from 'vue-router'
 import { usePreferredDark } from '@vueuse/core'
 import { watchEffect } from 'vue'
@@ -89,7 +90,7 @@ const sair = () => supabase?.auth.signOut({ scope: 'local' })
         </div>
       </div>
       <nav class="flex flex-col gap-0.5" aria-label="Seções">
-        <button v-for="n in NAV" :key="n.to" type="button" :aria-current="ativo(n.to) ? 'page' : undefined" @click="$router.push(n.to)"
+        <button v-for="n in NAV" :key="n.to" type="button" :aria-current="ativo(n.to) ? 'page' : undefined" @pointerenter="anteciparTela(n.to)" @focus="anteciparTela(n.to)" @click="$router.push(n.to)"
           :class="['flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors', ativo(n.to) ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground']">
           <component :is="n.icon" class="size-[18px]" />{{ n.label }}
         </button>
@@ -142,7 +143,7 @@ const sair = () => supabase?.auth.signOut({ scope: 'local' })
 
     <!-- navegação inferior (celular) -->
     <nav class="bg-card fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] md:hidden" aria-label="Seções">
-      <button v-for="n in NAV" :key="n.to" type="button" :aria-current="ativo(n.to) ? 'page' : undefined" @click="$router.push(n.to)"
+      <button v-for="n in NAV" :key="n.to" type="button" :aria-current="ativo(n.to) ? 'page' : undefined" @pointerenter="anteciparTela(n.to)" @focus="anteciparTela(n.to)" @click="$router.push(n.to)"
         :class="['flex flex-col items-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold', ativo(n.to) ? 'text-primary' : 'text-muted-foreground']">
         <component :is="n.icon" class="size-[22px]" />{{ n.curto || n.label }}
       </button>
