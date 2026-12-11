@@ -109,7 +109,7 @@ async function alterar(c: ContaPagar, dados: Record<string, unknown>, mensagem: 
         </div>
         <p :class="['text-sm font-semibold', saldo.saldo < 0 ? 'text-destructive' : saldo.saldo > 0 ? 'text-success' : 'text-muted-foreground']">{{ saldo.saldo > 0 ? `Previsão de sobra de ${brl(saldo.sobra)}.` : saldo.saldo < 0 ? `As despesas superam as entradas em ${brl(saldo.falta)}.` : 'Entradas e despesas previstas estão equilibradas.' }}</p>
         <p class="text-muted-foreground text-xs">Projeção, não saldo bancário. Não inclui saldo anterior, permutas, cobranças dispensadas ou contas excluídas. Sempre considera o mês selecionado no topo, mesmo ao listar todos os meses.</p>
-        <RouterLink to="/financeiro" class="text-primary text-sm font-semibold underline underline-offset-4">Ver contas a receber deste mês</RouterLink>
+        <button type="button" @click="$router.push('/financeiro')" class="text-primary text-sm font-semibold underline underline-offset-4">Ver contas a receber deste mês</button>
       </CardContent>
     </Card>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">

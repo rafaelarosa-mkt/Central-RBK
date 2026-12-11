@@ -116,7 +116,7 @@ async function salvarMes() {
             <div class="min-w-0 max-w-full text-right"><p class="font-bold"><ValorPrivado :valor="d.valorExtra" /></p><p :class="['text-xs', !d.pagoExtra && d.vencimentoExtra! < todayStr() ? 'text-destructive' : 'text-muted-foreground']">{{ d.pagoExtra ? 'Recebido' : d.vencimentoExtra! < todayStr() ? 'Em atraso' : 'A receber' }}</p></div>
             <PagamentoData :titulo="d.titulo" :data-inicial="d.pagoExtra ? d.pagoEmExtra : undefined" :rotulo="d.pagoExtra ? 'Editar data' : 'Marcar recebido'" :salvar-data="data => salvar(() => db.atualizar('itens', d.id, { pagoExtra: true, pagoEmExtra: data }), 'Data do recebimento salva')" /><Button v-if="d.pagoExtra" size="sm" variant="outline" :disabled="extraBusy" @click="pagarExtra(d)">Desfazer recebimento</Button>
           </div>
-          <RouterLink to="/producao?area=extras" class="text-primary text-sm underline">Abrir demandas extras para editar valores</RouterLink>
+          <button type="button" @click="$router.push('/producao?area=extras')" class="text-primary text-sm underline">Abrir demandas extras para editar valores</button>
         </CardContent>
       </Card>
       <Card class="gap-0 py-2">
