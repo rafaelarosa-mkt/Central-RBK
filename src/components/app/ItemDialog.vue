@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import Field from './Field.vue'
+import Aprovacao from './Aprovacao.vue'
+import { portal, consultar } from '@/lib/aprovacoes'
 import BriefingResumo from './BriefingResumo.vue'
 import { LBL, STATUS, prog, mesesDoPlano, fmtMes, addMes, type Anexo, type Item, type Status, type Tipo } from '@/lib/domain'
 import { arquivos, ativos, clientesPorId, db, itens, mesAtual } from '@/lib/store'
@@ -81,7 +83,7 @@ async function enviar() {
     const origem = atual.value!.mes
     const adiantadoDe = d.clientId !== atual.value!.clientId ? (aviso ? d.mes : '')
       : meses[0] === origem ? resto.adiantadoDe || '' : meses[0] > origem ? origem : ''
-    if (await salvar(() => db.salvar('itens', id, { ...resto, ...d, mes: meses[0], adiantadoDe }), aviso || 'Conteúdo salvo')) fechar()
+    if (await salvar(() => db.salvar('itens', id, { ...resto, ...d, mes: meses[0], adiantadoDe }), aviso || 'Conteúdo salvo')) { fechar(); void consultar() }
   }
   } finally { gravando.value = false }
 }
@@ -144,6 +146,7 @@ const rotuloEtapa = (s: Status) => (LBL.video[s] === LBL.post[s] ? LBL.video[s] 
           </label>
           <p class="text-muted-foreground text-xs">PDF, Word, imagem ou texto, até 50 MB.</p>
         </div>
+        <Aprovacao v-if="portal && aberto && atual" :key="atual.id" :item="atual" :alterado="f.clientId !== atual.clientId || f.tipo !== (atual.tipo || 'video') || f.titulo !== (atual.titulo || '') || f.dataPost !== (atual.dataPost || '')" />
         <DialogFooter class="sm:col-span-2">
           <Button v-if="!novo" type="button" variant="ghost" class="text-destructive mr-auto" @click="excluir">{{ confirmarExcluir ? 'Confirmar exclusão' : 'Excluir' }}</Button>
           <Button type="button" variant="outline" @click="fechar">Cancelar</Button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, ChevronRight, FileText, Paperclip, Plus } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,14 @@ import { COLSUB, LBL, STATUS, fmtD, fmtMes, pad, prog, type Item, type Status } 
 import { ativos, clientesPorId, db, itensMes, itensPorClienteMes, mesAtual } from '@/lib/store'
 import { abrir, salvar } from '@/lib/ui'
 
+import { consultar, respostas, portal } from '@/lib/aprovacoes'
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  if (!portal) return
+  void consultar()
+  timer = setInterval(() => { if (!document.hidden) void consultar() }, 30000)
+})
+onUnmounted(() => clearInterval(timer))
 const route = useRoute(); const router = useRouter()
 const extras = computed(() => route.query.area === 'extras')
 const selecionarArea = (extra: boolean) => router.replace({ query: { ...route.query, area: extra ? 'extras' : undefined } })
@@ -88,7 +96,7 @@ async function mover(i: Item, d: number) {
               <div><h2 class="text-[15px] font-bold">{{ LBL.video[col.s] }}</h2><p class="text-muted-foreground text-[11.5px]">{{ COLSUB[col.s] }}</p></div>
               <span class="text-muted-foreground text-sm font-semibold tabular">{{ col.itens.length }}</span>
             </header>
-            <article v-for="i in col.itens" :key="i.id" v-memo="[i, clientesPorId[i.clientId], movendo.has(i.id), col.ix]" :aria-busy="movendo.has(i.id)" tabindex="0"
+            <article v-for="i in col.itens" :key="i.id" v-memo="[i, respostas[i.id], clientesPorId[i.clientId], movendo.has(i.id), col.ix]" :aria-busy="movendo.has(i.id)" tabindex="0"
               class="bg-card hover:border-muted-foreground/40 flex cursor-pointer flex-col gap-2 rounded-lg border p-3 shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               @click="!movendo.has(i.id) && abrir({ tipo: 'item', item: i })" @keydown.enter.self="!movendo.has(i.id) && abrir({ tipo: 'item', item: i })">
               <div class="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold"><ClientDot :cliente="clientesPorId[i.clientId]" :size="8" /><span class="truncate">{{ clientesPorId[i.clientId]?.nome || 'Cliente removido' }}</span></div>
@@ -96,6 +104,7 @@ async function mover(i: Item, d: number) {
               <div class="flex flex-wrap gap-1">
                 <Badge variant="muted">{{ tp(i) === 'post' ? 'Post' : 'Vídeo' }}<template v-if="tp(i) === 'post' && col.ix < 3"> · {{ LBL.post[col.s] }}</template></Badge>
                 <Badge v-if="typeof i.adiantadoDe === 'string' && i.adiantadoDe" variant="info">Adiantado de {{ fmtMes(i.adiantadoDe) }}</Badge>
+                <Badge v-if="respostas[i.id]" variant="info">{{ respostas[i.id].estado }}</Badge>
                 <Badge v-if="i.roteiro" variant="outline"><FileText />roteiro</Badge>
                 <Badge v-if="(i.anexos || []).length" variant="outline"><Paperclip />{{ i.anexos!.length }}</Badge>
                 <Badge v-if="i.dataGravacao && col.ix < 1" variant="outline">grava {{ fmtD(i.dataGravacao) }}</Badge>
