@@ -3,7 +3,6 @@ import { computed, ref, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
-import { arquivos } from '@/lib/store'
 import { consultar, portal, respostas } from '@/lib/aprovacoes'
 import type { Item } from '@/lib/domain'
 
@@ -31,8 +30,13 @@ async function gerar() {
   try {
     const destino=new URL(portal!)
     if(destino.protocol!=='https:' || destino.origin===location.origin) throw Error()
-    const caminhos=[]
-    for(const f of lista) caminhos.push(await arquivos.enviar(new File([f],crypto.randomUUID()+'.'+f.type.split('/')[1],{type:f.type})))
+    const caminhos:string[]=[]
+    for(const f of lista) {
+      const path='vitrine/'+crypto.randomUUID()+'.'+f.type.split('/')[1]
+      const {error}=await supabase!.storage.from('anexos').upload(path,f,{contentType:f.type})
+      if(error) throw error
+      caminhos.push(path)
+    }
     const midias=await Promise.all(caminhos.map(async (path,i)=>{
       const {data,error}=await supabase!.storage.from('anexos').createSignedUrl(path,172800)
       if(error) throw error
@@ -82,6 +86,7 @@ async function copiar(){
       <textarea class="rounded-md border bg-background p-3" aria-label="Legenda da postagem" placeholder="Legenda da postagem" maxlength="5000" :value="legenda ?? resposta?.legenda ?? ''" @input="legenda=($event.target as HTMLTextAreaElement).value" />
       <input aria-label="Arquivos finais" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4" class="w-full min-w-0" @change="selecionar">
       <small>Até 10 arquivos JPG, PNG, WebP ou MP4 de até 50 MB cada. Quem tiver o link poderá responder uma vez em até 47 horas.</small>
+      <small>Guarde os originais. As cópias da vitrine são excluídas após a aprovação ou 48 horas do envio, o que acontecer primeiro.</small>
       <Button type="button" @click="gerar">{{ ocupado ? 'Aguarde…' : 'Gerar link de aprovação' }}</Button>
       <template v-if="link">
         <input readonly :value="link" aria-label="Link privado" class="min-w-0 rounded border p-2" @focus="($event.target as HTMLInputElement).select()">

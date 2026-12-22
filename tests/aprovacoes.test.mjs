@@ -14,7 +14,7 @@ test('somente campos da vitrine são enviados e devolvidos',async t=>{
   let enviado
   t.mock.method(globalThis,'fetch',async (_,init)=>{
     enviado=JSON.parse(init.body)
-    return Response.json({estado:'Aprovado',roteiro:'interno',valor:100,cliente:'interno',midias:[]})
+    return Response.json({estado:'Aprovado',roteiro:'interno',valor:100,cliente:'interno',midias:[{url:'privada'}],titulo:'privado'})
   })
   const r=await enviar({token,decisao:'Aprovado',item:'outro',valor:88})
   assert.deepEqual(enviado,{token,decisao:'Aprovado',nota:''})

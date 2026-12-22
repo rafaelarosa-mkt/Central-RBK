@@ -11,6 +11,13 @@ async function carregar(decisao = null) {
     if (res.status===404) throw Error('Link encerrado ou já respondido. Atualize a página ou peça uma nova prévia.')
     if (!res.ok) throw Error()
     const d = await res.json()
+    if (d.estado==='Aprovado') {
+      el('#galeria').replaceChildren()
+      el('article').hidden=true
+      el('#aviso').hidden=false
+      el('#aviso').textContent='Conteúdo aprovado. Obrigado! A prévia foi encerrada.'
+      return
+    }
     if (!decisao) {
       el('h1').textContent = d.titulo || 'Prévia da postagem'
       el('#legenda').textContent = d.legenda

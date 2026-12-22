@@ -13,6 +13,7 @@ export default async function revisar(req,res) {
     if (!rpc.ok) throw Error()
     const data = await rpc.json()
     if (!data) return res.status(404).json(null)
+    if (data.estado==='Aprovado') return res.status(200).json({estado:data.estado,midias:[]})
     const {titulo,legenda,estado,midias,data:dia} = data
     return res.status(200).json({titulo,legenda,estado,midias,data:dia})
   } catch {return res.status(503).json(null)}
