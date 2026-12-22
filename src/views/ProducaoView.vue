@@ -10,6 +10,7 @@ import ClientDot from '@/components/app/ClientDot.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
 import DemandasExtras from '@/components/app/DemandasExtras.vue'
+import AprovacaoLote from '@/components/app/AprovacaoLote.vue'
 import { COLSUB, LBL, STATUS, fmtD, fmtMes, pad, prog, type Item, type Status } from '@/lib/domain'
 import { ativos, clientesPorId, db, itensMes, itensPorClienteMes, mesAtual } from '@/lib/store'
 import { abrir, salvar } from '@/lib/ui'
@@ -78,6 +79,8 @@ async function mover(i: Item, d: number) {
           <option value="video">Só vídeos</option>
           <option value="post">Só posts</option>
         </NativeSelect>
+          <AprovacaoLote v-if="portal && sel" :key="[fCli,mesAtual,fTipo].join(':')" :cliente="fCli" :nome="sel.nome" :itens="lista" />
+          <small v-else-if="portal" class="self-center text-muted-foreground">Filtre por cliente para enviar uma aprovação em lote.</small>
       </div>
 
       <Card v-if="sel && resumo" class="flex-row flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4">
