@@ -26,6 +26,7 @@ export interface Cliente {
   vencimentosMensais?: Record<string, number>
   obsPgto?: string
   obs?: string
+  observacoesMensais?: Record<string, string>
   cor?: string
   ativo?: boolean
   inicioContrato?: string

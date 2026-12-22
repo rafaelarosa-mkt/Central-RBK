@@ -11,6 +11,7 @@ import { Progress } from '@/components/ui/progress'
 import ClientDot from '@/components/app/ClientDot.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import BriefingResumo from '@/components/app/BriefingResumo.vue'
+import ObservacoesMensais from '@/components/app/ObservacoesMensais.vue'
 import VisitasCliente from '@/components/app/VisitasCliente.vue'
 import EmptyClientes from '@/components/app/EmptyClientes.vue'
 import { conteudosMensais, contrato, ctLabel, fmtBR, waNum, type CtStatus } from '@/lib/domain'
@@ -91,6 +92,7 @@ const barra = (st: CtStatus) => (st === 'renovar' ? 'bg-warning' : st === 'encer
             <Button variant="ghost" size="sm" @click="router.push({ path: '/producao', query: { cliente: c.id } })"><Clapperboard />Produção</Button>
             <Button v-if="waNum(c.telefone)" variant="ghost" size="sm" as="a" :href="`https://wa.me/${waNum(c.telefone)}`" target="_blank" rel="noopener"><MessageCircle />WhatsApp</Button>
           </CardFooter>
+          <CardContent><ObservacoesMensais :cliente="c" /></CardContent>
           <CardContent><details @toggle="briefingsAbertos[c.id] = ($event.target as HTMLDetailsElement).open"><summary class="cursor-pointer text-sm font-semibold">Consultar briefing</summary><div v-if="briefingsAbertos[c.id]" class="mt-3"><BriefingResumo :cliente="c" /></div></details></CardContent>
         </Card>
       </div>
