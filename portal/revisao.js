@@ -21,6 +21,12 @@ async function carregar(decisao = null) {
     if (!decisao) {
       el('h1').textContent = d.titulo || 'Prévia da postagem'
       el('#legenda').textContent = d.legenda
+      if(d.agenda) {
+        const quando=new Date(d.agenda.quando).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})
+        const aviso=document.createElement('p')
+        aviso.textContent='Ao aprovar, você autoriza a publicação automática em @'+d.agenda.usuario+' em '+quando+' (Brasília). Se o horário já passou, a equipe precisará reagendar.'
+        form.prepend(aviso)
+      }
       el('#data').textContent = (d.data ? 'Publicação prevista em '+d.data.split('-').reverse().join('/') : 'Data a definir') + (d.midias.length>1 ? ' · Deslize para ver os '+d.midias.length+' arquivos' : '')
       for (const m of d.midias) {
         const media = document.createElement(m.video?'video':'img')

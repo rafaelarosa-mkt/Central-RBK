@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InstagramConta from './InstagramConta.vue'
 import ValorInput from '@/components/app/ValorInput.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { CORES, conteudosMensais, contrato, fmtBR, type Cliente } from '@/lib/do
 import { clientes, db } from '@/lib/store'
 import { fechar, modal, salvar } from '@/lib/ui'
 
+const instagramAtivo = import.meta.env.VITE_INSTAGRAM === 'true'
 const aberto = computed(() => modal.atual.tipo === 'cliente')
 const atual = computed(() => (modal.atual.tipo === 'cliente' ? modal.atual.cliente : undefined))
 const f = reactive({
@@ -87,6 +89,7 @@ async function enviar() {
         </fieldset>
         <Field label="Observações" for="cObs" class="sm:col-span-2"><Textarea id="cObs" v-model="f.obs" class="min-h-20" /></Field>
         <label class="flex items-center gap-2 text-sm sm:col-span-2"><input id="cAtivo" v-model="f.ativo" type="checkbox" class="accent-primary size-4"> Cliente ativo (desmarque para arquivar)</label>
+        <InstagramConta v-if="atual && aberto && instagramAtivo" :key="atual.id" :cliente="atual.id" />
         <DialogFooter class="sm:col-span-2">
           <Button type="button" variant="outline" @click="fechar">Cancelar</Button>
           <Button type="submit" :disabled="gravando">{{ gravando ? 'Salvando…' : 'Salvar' }}</Button>

@@ -15,6 +15,7 @@ export default async function revisar(req,res) {
     if (!data) return res.status(404).json(null)
     if (data.estado==='Aprovado') return res.status(200).json({estado:data.estado,midias:[]})
     const {titulo,legenda,estado,midias,data:dia} = data
-    return res.status(200).json({titulo,legenda,estado,midias,data:dia})
+    const agenda=data.agenda ? {usuario:data.agenda.usuario,quando:data.agenda.quando} : undefined
+    return res.status(200).json({titulo,legenda,estado,midias,data:dia,agenda})
   } catch {return res.status(503).json(null)}
 }

@@ -8,7 +8,8 @@ test('tokens encrypted and authenticated; tampering/wrong key rejected', () => {
   assert.ok(!value.includes('private-token'))
   assert.equal(unseal(value, 'secret').uid, 'user')
   assert.equal(unseal(value, 'other'), null)
-  assert.equal(unseal(`x${value.slice(1)}`, 'secret'), null)
+  const prefix = value.startsWith('x') ? 'y' : 'x'
+  assert.equal(unseal(prefix + value.slice(1), 'secret'), null)
 })
 test('validates month and December rollover', () => {
   assert.equal(monthRange('2026-13'), null)
